@@ -322,6 +322,27 @@ importers:
         specifier: ^4.1.8
         version: 4.1.9(@types/node@22.20.1)(@vitest/browser-playwright@4.1.9)(vite@8.0.16)
 
+  packages/shallot:
+    devDependencies:
+      '@sv-addon/utils':
+        specifier: workspace:*
+        version: link:../utils
+      '@sveltejs/sv-utils':
+        specifier: catalog:addons
+        version: 0.3.3(patch_hash=c877f74afde2a42ac9096a08b4648715458237f0493f534551171052b418aac7)
+      '@types/node':
+        specifier: catalog:types
+        version: 22.20.1
+      publint:
+        specifier: catalog:ci
+        version: 0.3.21
+      sv:
+        specifier: catalog:addons
+        version: 0.17.0
+      tsdown:
+        specifier: catalog:ci
+        version: 0.22.12(@typescript/native-preview@7.0.0-dev.20260707.2)(oxc-resolver@11.20.0)(publint@0.3.21)(typescript@6.0.3)(unrun@0.2.39)
+
   packages/svelte-meta-tags:
     devDependencies:
       '@eslint/js':

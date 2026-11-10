@@ -1,0 +1,36 @@
+{
+	"$schema": "../../../../node_modules/.cache/sv-addon/source.schema.json",
+	"repo": "dylanebert/shallot",
+	"dir": "examples/minimal",
+	"defaultRef": "main",
+	"exclude": [
+		"index.html",
+		"playwright.config.ts",
+		"public/**",
+		"src/welcome/welcome.test.ts",
+		"startup.e2e.ts",
+		"tsconfig.json",
+		"vite.config.ts"
+	],
+	"moves": {
+		"src/welcome/index.ts": "src/lib/game/welcome.ts"
+	},
+	"replaces": [
+		{
+			"files": "src/welcome/index.ts",
+			"pattern": "function makeScene\\(world: World\\): void \\{",
+			"replacement": "/** @param {import('@dylanebert/shallot').World} world */\nfunction makeScene(world: World): void {"
+		},
+		{
+			"files": "src/welcome/index.ts",
+			"pattern": "    update\\(world: World\\): void \\{",
+			"replacement": "    /** @param {import('@dylanebert/shallot').World} world */\n    update(world: World): void {"
+		}
+	],
+	"lastSync": {
+		"ref": "main",
+		"commit": "1daf5435977b2c90c93cb9f4cd935f618614b7ef",
+		"syncedAt": "2026-11-10T04:36:28.744Z",
+		"files": ["src/lib/game/welcome.ts"]
+	}
+}

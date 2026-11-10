@@ -10,3 +10,6 @@ bun.lockb
 
 # Vendored upstream template copies (kept byte-faithful to source repo)
 packages/*/src/template/upstream/
+
+# Build output of generateTemplate (regenerated on build)
+packages/*/src/template/generated/
