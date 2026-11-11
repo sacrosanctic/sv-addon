@@ -1,12 +1,6 @@
 import path from 'node:path'
 
-import {
-	TEMPLATE_SOURCE,
-	getType,
-	latestRange,
-	templatePaths,
-	writeTemplate,
-} from '@sv-addon/utils'
+import { TEMPLATE_SOURCE, getType, templatePaths, writeTemplate } from '@sv-addon/utils'
 import { defineAddon, defineAddonOptions } from 'sv'
 
 import { transforms } from './sv-utils.js'
@@ -19,46 +13,77 @@ const options = defineAddonOptions()
 	})
 	.build()
 
-// The game takes over the page: full-viewport canvas, engine started client-side
-// only (SSR never imports shallot). `onMount` may be async, but svelte honors a
-// cleanup only when it is returned synchronously, so `onDestroy` tears down.
+// The game takes over the page, per shallot's own SvelteKit integration
+// (shallot-svelte/stuff): a module script holds the static imports (SSR only
+// evaluates them, runApp is called client-side), a canvas is the render
+// target, and an attachment on the bootstrap element drives shallotDark's
+// loading/error screen around the boot.
 const gamePage = (example, typescript) => {
-	const script = typescript ? '<script lang="ts">' : '<script>'
-	const disposeDecl = typescript
-		? '\n\tlet dispose: (() => void) | undefined\n'
-		: '\n\t/** @type {(() => void) | undefined} */\n\tlet dispose\n'
-	const exampleImport = example ? "\n\t\tconst { Welcome } = await import('$lib/game/welcome')" : ''
-	const config = example ? '{ plugins: [Welcome] }' : '{ plugins: [] }'
+	const script = typescript ? '<script lang="ts" module>' : '<script module>'
+	const welcomeImport = example ? "\n\timport { Welcome } from './welcome'" : ''
+	const plugins = example ? '[Welcome]' : '[]'
 
 	return `${script}
-	import { onDestroy, onMount } from 'svelte'
-${disposeDecl}
-	onMount(async () => {
-		const { runApp } = await import('@dylanebert/shallot')${exampleImport}
-		const app = await runApp(${config})
-		dispose = () => app.dispose()
-	})
-
-	onDestroy(() => dispose?.())
+	import { runApp, shallotDark } from '@dylanebert/shallot'${welcomeImport}
 </script>
 
-<canvas></canvas>
+<canvas id="canvas"></canvas>
+<div
+	data-shallot-bootstrap
+	data-state="loading"
+	role="status"
+	{@attach (bootstrap) => {
+		runApp({ plugins: ${plugins}, loading: shallotDark({ bootstrap }) });
+	}}
+>
+	Loading…
+</div>
 
 <style>
-	:global(html),
-	:global(body) {
-		height: 100%;
-		margin: 0;
-		overflow: hidden;
-		background: #141210;
-	}
+	:global {
+		body,
+		body * {
+			user-select: none;
+			-webkit-user-select: none;
+			-webkit-tap-highlight-color: transparent;
+			-webkit-touch-callout: none;
+			-webkit-user-drag: none;
+			cursor: default;
+		}
 
-	canvas {
-		position: fixed;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		display: block;
+		* {
+			box-sizing: border-box;
+			margin: 0;
+		}
+
+		html,
+		body,
+		canvas {
+			width: 100%;
+			height: 100%;
+		}
+
+		body {
+			overflow: hidden;
+			background: #141210;
+		}
+
+		canvas {
+			display: block;
+		}
+
+		[data-shallot-bootstrap] {
+			position: fixed;
+			inset: 0;
+			display: grid;
+			place-items: center;
+			background: #1c1917;
+			color: #f0e6d6;
+			font:
+				400 13px/20px 'IBM Plex Sans',
+				system-ui,
+				sans-serif;
+		}
 	}
 </style>
 `
@@ -71,7 +96,7 @@ export default defineAddon({
 	options,
 
 	run: async ({ options, file, sv, language, directory, dependencyVersion }) => {
-		sv.dependency('@dylanebert/shallot', await latestRange('@dylanebert/shallot'))
+		sv.devDependency('@dylanebert/shallot', '^0.10.3')
 
 		// shallot() must precede sveltekit(): it serves cross-origin isolation
 		// headers and transforms shallot sources
@@ -80,6 +105,21 @@ export default defineAddon({
 			transforms.script(({ ast, js }) => {
 				js.imports.addNamed(ast, { imports: ['shallot'], from: '@dylanebert/shallot/vite' })
 				js.vite.addPlugin(ast, { code: 'shallot()', mode: 'prepend' })
+			}),
+		)
+
+		// shallot's SSR module graph runs `Uint8Array.fromBase64` at top level
+		// (V8 13.8+, unflagged from Node 25/26): the dev server and any
+		// node-based SSR need it. Verified on 26; 24 only has it behind
+		// `--js-base-64`
+		const devEngines = {
+			runtime: { name: 'node', version: '^26', onFail: 'download' },
+		}
+
+		sv.file(
+			file.package,
+			transforms.json(({ data }) => {
+				data.devEngines ??= devEngines
 			}),
 		)
 
@@ -121,6 +161,6 @@ export default defineAddon({
 
 	nextSteps: ({ options }) =>
 		options.example
-			? ['Edit the game in `src/lib/game/welcome.ts`']
-			: ['Add your first plugin to a `runApp({ plugins: [...] })` call'],
+			? ['Edit the game in `src/routes/welcome.ts`']
+			: ['Add your first plugin to the `runApp({ plugins: [...] })` call in `+page.svelte`'],
 })

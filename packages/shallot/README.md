@@ -13,12 +13,12 @@ npx sv add @sv-addon/shallot
 
 ## What you get
 
-Integrates [Shallot](https://github.com/dylanebert/shallot), a WebGPU game engine for TypeScript: adds `@dylanebert/shallot`, wires its Vite plugin ahead of `sveltekit()`, and turns the root page into a full-viewport canvas that boots the engine client-side (SSR never imports it).
+Integrates [Shallot](https://github.com/dylanebert/shallot), a WebGPU game engine for TypeScript: adds `@dylanebert/shallot`, wires its Vite plugin ahead of `sveltekit()`, and turns the root page into shallot's own SvelteKit game page — a canvas plus a bootstrap element driving the `shallotDark` loading screen via an attachment (`{@attach}`).
 
-The engine takes over the page: the scaffolded `+page.svelte` is replaced. On projects with an existing game page, the add-on leaves it untouched — resolve via git.
+The engine takes over the page: the scaffolded `+page.svelte` is replaced and the scaffold favicon is overwritten with shallot's icon. On projects with an existing game page, the add-on leaves it untouched — resolve via git.
 
 Shallot's sources are TypeScript 7. Where `svelte-check` is installed, the add-on adds the `@typescript/native` (npm alias to `typescript@7`) dev dependency and appends `--tsgo` to `svelte-check` scripts — svelte-check's own dual-version setup, without which `pnpm check` fails on shallot internals.
 
 ## Options
 
-- `example` (default `yes`): scaffold the Welcome cube game (`src/lib/game/welcome.ts`) as a starting point.
+- `example` (default `yes`): scaffold the Welcome cube game (`src/routes/welcome.ts`) as a starting point.

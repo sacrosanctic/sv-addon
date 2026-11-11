@@ -6,14 +6,16 @@
 	"exclude": [
 		"index.html",
 		"playwright.config.ts",
-		"public/**",
+		"public/fonts/**",
+		"public/startup.js",
 		"src/welcome/welcome.test.ts",
 		"startup.e2e.ts",
 		"tsconfig.json",
 		"vite.config.ts"
 	],
 	"moves": {
-		"src/welcome/index.ts": "src/lib/game/welcome.ts"
+		"public/icon.svg": "src/lib/assets/favicon.svg",
+		"src/welcome/index.ts": "src/routes/welcome.ts"
 	},
 	"replaces": [
 		{
@@ -29,8 +31,11 @@
 	],
 	"lastSync": {
 		"ref": "main",
-		"commit": "1daf5435977b2c90c93cb9f4cd935f618614b7ef",
-		"syncedAt": "2026-11-10T04:36:28.744Z",
-		"files": ["src/lib/game/welcome.ts"]
+		"commit": "dbff3bfbac211aa930445a4b34c7daa7bae036ae",
+		"syncedAt": "2026-11-11T19:16:10.678Z",
+		"files": [
+			"src/lib/assets/favicon.svg",
+			"src/routes/welcome.ts"
+		]
 	}
 }
