@@ -1,21 +1,24 @@
 <script lang="ts" module>
 	import { page } from '$app/state'
-	import { runApp, shallotDark } from '@dylanebert/shallot'
+	import { runApp, shallotDark, type Plugin } from '@dylanebert/shallot'
 
 	// Eagerly imports AppPlugin from all matching app.ts files
-	const plugins = import.meta.glob<{ AppPlugin: unknown }>('#lib/shallot/games/*/app.ts', {
+	const plugins = import.meta.glob<Plugin>('#lib/shallot/games/*/app.ts', {
 		base: '../lib/shallot/games',
 		eager: true,
 		import: 'AppPlugin',
 	})
-</script>
 
-{page.url.searchParams.get('game')}
+	// glob keys are './<name>/app.ts' — map to a clean name -> plugin record
+	const games = Object.fromEntries(
+		Object.entries(plugins).map(([key, plugin]) => [key.slice(2).split('/')[0], plugin]),
+	)
+</script>
 
 <form action="/">
 	<select name="game">
-		{#each Object.entries(plugins) as [key, value] (key)}
-			<option value={key}>{key.split('/')[1]}</option>
+		{#each Object.entries(games) as [name] (name)}
+			<option value={name}>{name}</option>
 		{/each}
 	</select>
 	<button>go</button>
@@ -27,8 +30,9 @@
 	data-state="loading"
 	role="status"
 	{@attach (bootstrap) => {
+		const plugin = games[page.url.searchParams.get('game') as keyof typeof games] ?? Object.values(games)[0]
 		runApp({
-			plugins: [plugins[page.url.searchParams.get('game') as keyof typeof plugins]],
+			plugins: plugin ? [plugin] : [],
 			loading: shallotDark({ bootstrap }),
 		})
 	}}

@@ -15,7 +15,7 @@
 	],
 	"moves": {
 		"public/icon.svg": "src/lib/assets/favicon.svg",
-		"src/welcome/index.ts": "src/routes/welcome.ts"
+		"src/welcome/index.ts": "src/lib/shallot/games/minimal/app.ts"
 	},
 	"replaces": [
 		{
@@ -27,15 +27,20 @@
 			"files": "src/welcome/index.ts",
 			"pattern": "    update\\(world: World\\): void \\{",
 			"replacement": "    /** @param {import('@dylanebert/shallot').World} world */\n    update(world: World): void {"
+		},
+		{
+			"files": "src/welcome/index.ts",
+			"pattern": "export const Welcome: Plugin",
+			"replacement": "export const AppPlugin: Plugin"
 		}
 	],
 	"lastSync": {
 		"ref": "main",
-		"commit": "dbff3bfbac211aa930445a4b34c7daa7bae036ae",
-		"syncedAt": "2026-11-11T19:16:10.678Z",
+		"commit": "86111a854505ebaf49c55adf6ce8420d682cd9f1",
+		"syncedAt": "2026-11-12T17:31:40.256Z",
 		"files": [
 			"src/lib/assets/favicon.svg",
-			"src/routes/welcome.ts"
+			"src/lib/shallot/games/minimal/app.ts"
 		]
 	}
 }

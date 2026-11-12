@@ -79,7 +79,7 @@ const SpinCube = {
     },
 };
 
-export const Welcome: Plugin = {
+export const AppPlugin: Plugin = {
     name: "Welcome",
     components: [WelcomeCube],
     dependencies: [OrbitPlugin],

@@ -14,18 +14,43 @@ const options = defineAddonOptions()
 	.build()
 
 // The game takes over the page, per shallot's own SvelteKit integration
-// (shallot-svelte/stuff): a module script holds the static imports (SSR only
-// evaluates them, runApp is called client-side), a canvas is the render
-// target, and an attachment on the bootstrap element drives shallotDark's
-// loading/error screen around the boot.
-const gamePage = (example, typescript) => {
+// (shallot-svelte/stuff): a module script globs every games/<name>/app.ts for
+// its AppPlugin (SSR only evaluates the glob, runApp is called client-side),
+// a canvas is the render target, and an attachment on the bootstrap element
+// drives shallotDark's loading/error screen around the boot.
+const gamePage = (typescript) => {
 	const script = typescript ? '<script lang="ts" module>' : '<script module>'
-	const welcomeImport = example ? "\n\timport { Welcome } from './welcome'" : ''
-	const plugins = example ? '[Welcome]' : '[]'
+	const globType = typescript ? '<Plugin>' : ''
+	const pluginType = typescript ? ', type Plugin' : ''
+	const gameKey = typescript
+		? "page.url.searchParams.get('game') as keyof typeof games"
+		: "page.url.searchParams.get('game')"
 
 	return `${script}
-	import { runApp, shallotDark } from '@dylanebert/shallot'${welcomeImport}
+	import { page } from '$app/state'
+	import { runApp, shallotDark${pluginType} } from '@dylanebert/shallot'
+
+	// Eagerly imports AppPlugin from all matching app.ts files
+	const plugins = import.meta.glob${globType}('#lib/shallot/games/*/app.ts', {
+		base: '../lib/shallot/games',
+		eager: true,
+		import: 'AppPlugin',
+	})
+
+	// glob keys are './<name>/app.ts' — map to a clean name -> plugin record
+	const games = Object.fromEntries(
+		Object.entries(plugins).map(([key, plugin]) => [key.slice(2).split('/')[0], plugin]),
+	)
 </script>
+
+<form action="/">
+	<select name="game">
+		{#each Object.entries(games) as [name] (name)}
+			<option value={name}>{name}</option>
+		{/each}
+	</select>
+	<button>go</button>
+</form>
 
 <canvas id="canvas"></canvas>
 <div
@@ -33,7 +58,11 @@ const gamePage = (example, typescript) => {
 	data-state="loading"
 	role="status"
 	{@attach (bootstrap) => {
-		runApp({ plugins: ${plugins}, loading: shallotDark({ bootstrap }) });
+		const plugin = games[${gameKey}] ?? Object.values(games)[0]
+		runApp({
+			plugins: plugin ? [plugin] : [],
+			loading: shallotDark({ bootstrap }),
+		})
 	}}
 >
 	Loading…
@@ -67,23 +96,25 @@ const gamePage = (example, typescript) => {
 			overflow: hidden;
 			background: #141210;
 		}
+	}
 
-		canvas {
-			display: block;
-		}
+	canvas {
+		width: 100%;
+		height: 100%;
+		display: block;
+	}
 
-		[data-shallot-bootstrap] {
-			position: fixed;
-			inset: 0;
-			display: grid;
-			place-items: center;
-			background: #1c1917;
-			color: #f0e6d6;
-			font:
-				400 13px/20px 'IBM Plex Sans',
-				system-ui,
-				sans-serif;
-		}
+	[data-shallot-bootstrap] {
+		position: fixed;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		background: #1c1917;
+		color: #f0e6d6;
+		font:
+			400 13px/20px 'IBM Plex Sans',
+			system-ui,
+			sans-serif;
 	}
 </style>
 `
@@ -145,7 +176,7 @@ export default defineAddon({
 		// fresh projects get the scaffolded placeholder replaced; reruns and
 		// projects already driving a game keep their page (git diff resolves)
 		sv.file(page, (content) =>
-			content.includes('runApp') ? false : gamePage(options.example, language === 'ts'),
+			content.includes('runApp') ? false : gamePage(language === 'ts'),
 		)
 
 		if (options.example) {
@@ -161,6 +192,6 @@ export default defineAddon({
 
 	nextSteps: ({ options }) =>
 		options.example
-			? ['Edit the game in `src/routes/welcome.ts`']
-			: ['Add your first plugin to the `runApp({ plugins: [...] })` call in `+page.svelte`'],
+			? ['Edit the game in `src/lib/shallot/games/minimal/app.ts`']
+			: ['Add your first game to `src/lib/shallot/games/<name>/app.ts` exporting `AppPlugin`'],
 })

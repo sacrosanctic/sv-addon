@@ -6,7 +6,9 @@
 		"check": "pn -r check",
 		"format": "prettier --write . && eslint . --fix && knip --fix",
 		"knip": "knip",
-		"lint": "prettier --check . && eslint ."
+		"lint": "prettier --check . && eslint .",
+		"test:unit": "vitest",
+		"test": "npm run test:unit -- --run"
 	},
 	"devEngines": {
 		"runtime": {
@@ -23,14 +25,18 @@
 	"devDependencies": {
 		"@eslint/js": "catalog:lint",
 		"@types/node": "catalog:types",
+		"@vitest/browser-playwright": "^4.1.8",
 		"eslint": "catalog:lint",
 		"eslint-config-prettier": "catalog:lint",
 		"eslint-plugin-jsonc": "catalog:lint",
 		"eslint-plugin-perfectionist": "catalog:lint",
 		"globals": "catalog:types",
 		"knip": "catalog:lint",
+		"playwright": "^1.60.0",
 		"prettier": "catalog:lint",
 		"prettier-plugin-svelte": "catalog:lint",
-		"typescript": "catalog:types"
+		"typescript": "catalog:types",
+		"vitest": "^4.1.8",
+		"vitest-browser-svelte": "^2.1.1"
 	}
 }
