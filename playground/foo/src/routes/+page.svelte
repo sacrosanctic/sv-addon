@@ -9,15 +9,15 @@
 		import: 'AppPlugin',
 	})
 
-	// glob keys are './<name>/app.ts' — map to a clean name -> plugin record
-	const games = Object.fromEntries(
-		Object.entries(plugins).map(([key, plugin]) => [key.slice(2).split('/')[0], plugin]),
-	)
+	const games = Object.entries(plugins).map(([key, plugin]) => ({
+		name: key.split('/')[1],
+		plugin,
+	}))
 </script>
 
 <form action="/">
 	<select name="game">
-		{#each Object.entries(games) as [name] (name)}
+		{#each games as { name } (name)}
 			<option value={name}>{name}</option>
 		{/each}
 	</select>
@@ -30,11 +30,11 @@
 	data-state="loading"
 	role="status"
 	{@attach (bootstrap) => {
-		const plugin = games[page.url.searchParams.get('game') as keyof typeof games] ?? Object.values(games)[0]
-		runApp({
-			plugins: plugin ? [plugin] : [],
-			loading: shallotDark({ bootstrap }),
-		})
+		const gameName = page.url.searchParams.get('game')
+		const { plugin } = games.find((g) => g.name === gameName) ?? games[0]
+
+		const app = runApp({ plugins: [plugin], loading: shallotDark({ bootstrap }) })
+		return () => app.then((a) => a.dispose())
 	}}
 >
 	Loading…
