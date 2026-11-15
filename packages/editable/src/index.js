@@ -142,6 +142,12 @@ export default defineAddon({
 				data.imports['#app/*'] = './src/app/*'
 				data.engines ??= {}
 				data.engines.node = '>=24'
+				// pnpm downloads this node version when running the project,
+				// so the workspace's own node pin doesn't get in the way
+				if (packageManager === 'pnpm') {
+					data.devEngines ??= {}
+					data.devEngines.runtime ??= { name: 'node', version: '^26.12.1', onFail: 'download' }
+				}
 				for (const [name, script] of Object.entries(scripts)) {
 					data.scripts[name] ??= script
 				}
