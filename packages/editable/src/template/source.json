@@ -1,0 +1,9 @@
+{
+	"$schema": "../../../../node_modules/.cache/sv-addon/source.schema.json",
+	"repo": "TODO/owner-repo",
+	"dir": "template",
+	"defaultRef": "main",
+	"exclude": [],
+	"moves": {},
+	"replaces": []
+}
