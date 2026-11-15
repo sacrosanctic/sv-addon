@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="%lang%">
+	<head>
+		<meta charset="utf-8" />
+		<!-- interactive-widget=resizes-content makes Chromium and Firefox shrink the
+		layout viewport when the virtual keyboard opens, so a fixed bottom toolbar
+		stays above it. iOS Safari ignores this and keeps the layout viewport at full
+		height, which the visualViewport follower in Toolbar.svelte compensates for.
+		Do not restrict page zoom; the keyboard handling does not require it. -->
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1, interactive-widget=resizes-content"
+		/>
+
+		%sveltekit.head%
+	</head>
+	<body data-sveltekit-preload-data="hover" class="bg-(--background) text-(--foreground)">
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

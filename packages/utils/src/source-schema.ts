@@ -7,7 +7,8 @@ import * as v from 'valibot'
 export const SourceSchema = v.looseObject({
 	$schema: v.optional(v.string()),
 	repo: v.pipe(v.string(), v.nonEmpty()),
-	dir: v.pipe(v.string(), v.nonEmpty()),
+	// '' syncs the whole repo, rather than a subdirectory of it
+	dir: v.optional(v.string(), ''),
 	defaultRef: v.pipe(v.string(), v.nonEmpty()),
 	exclude: v.array(v.string()),
 	moves: v.optional(v.record(v.string(), v.string()), {}),

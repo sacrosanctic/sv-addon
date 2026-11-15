@@ -1,33 +1,22 @@
-# [sv](https://svelte.dev/docs/cli/overview) community add-on starter: `packages/addon-template`
+# [sv](https://svelte.dev/docs/cli/overview) community add-on: [@sv-addon/editable](https://github.com/sacrosanctic/sv-addon/tree/main/packages/editable)
 
 > [!IMPORTANT]
 > Svelte maintainers have not reviewed community add-ons for malicious code! Use at your discretion.
 
-## What this is
+## Usage
 
-A minimal but complete starting point for a new community add-on. Clone this
-directory to `packages/<your-add-on>` and replace every `TODO`:
+To install the add-on, run:
 
-- `package.json` — name, description, release tag prefix, repository directory
-- `src/index.js` — the add-on itself (`sv` API usage shown as commented examples)
-- `src/template/source.json` — where the add-on's template is synced from; the
-  `sync-template` script refuses to run while `repo` is the placeholder
-- `README.md` — this file, for the published add-on
-
-## Workflow
-
-```sh
-## sync src/template/upstream from the repo in source.json
-pnpm sync-template
-
-## create a fresh demo project to develop against
-pnpm demo-create
-
-## build the add-on and apply it to the demo project
-pnpm demo-add
-
-## run the tests
-pnpm test
+```shell
+npx sv add @sv-addon/editable
 ```
 
-See `CONTRIBUTING.md` for the details.
+## What you get
+
+Integrates [Editable](https://github.com/michael/editable): replaces the scaffolded project with the Editable site — content schema, components, page editor, SQLite backend and data scripts — and adds its dependencies. Create a fresh project with `sv create` first; the template takes over `src/`.
+
+Requires Node.js 24 or later (26 recommended). Set `ADMIN_PASSWORD` and `LANGUAGES` in the generated `.env`, then `pnpm dev` and press `Ctrl+E` to edit the site on the page. The [Editable manual](https://github.com/michael/editable#readme) explains everything else.
+
+## Options
+
+No options

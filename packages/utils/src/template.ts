@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 export type Type = 'typescript' | 'checkjs' | 'none'
-export type TemplateFile = { name: string; contents: string }
+export type TemplateFile = { name: string; contents: string; encoding?: 'base64' }
 
 export const TEMPLATE_SOURCE = 'template/source.json'
 

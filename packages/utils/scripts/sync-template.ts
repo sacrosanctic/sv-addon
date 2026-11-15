@@ -25,6 +25,7 @@ const PLACEHOLDER_REPO = 'TODO/owner-repo'
 const SOURCE_SKELETON = {
 	$schema: '../../../../node_modules/.cache/sv-addon/source.schema.json',
 	repo: PLACEHOLDER_REPO,
+	// '' syncs the whole repo; '' would make degit choke on a literal `/.`
 	dir: 'template',
 	defaultRef: 'main',
 	exclude: [],
@@ -102,7 +103,10 @@ const main = async (): Promise<void> => {
 		})
 		await emitter.doActions(
 			[
-				{ action: 'clone', src: `${config.repo}/${config.dir}#${ref}` },
+				{
+					action: 'clone',
+					src: config.dir ? `${config.repo}/${config.dir}#${ref}` : `${config.repo}#${ref}`,
+				},
 				{ action: 'remove', files: config.exclude, allowGlobs: true },
 				...config.replaces.map((rule, index) => ({
 					...rule,
@@ -126,7 +130,7 @@ const main = async (): Promise<void> => {
 
 		results = collectFiles(tmp).map(({ source, target }) => ({
 			target,
-			contents: fs.readFileSync(path.join(tmp, source), 'utf-8'),
+			contents: fs.readFileSync(path.join(tmp, source)),
 		}))
 	} finally {
 		fs.rmSync(tmp, { recursive: true, force: true })
@@ -138,7 +142,7 @@ const main = async (): Promise<void> => {
 
 	for (const { target, contents } of results) {
 		const dest = path.join(paths.upstream, target)
-		if (fs.existsSync(dest) && fs.readFileSync(dest, 'utf-8') === contents) {
+		if (fs.existsSync(dest) && fs.readFileSync(dest).equals(contents)) {
 			unchanged++
 			continue
 		}
@@ -159,7 +163,9 @@ const main = async (): Promise<void> => {
 	const local = fs
 		.readdirSync(paths.upstream, { recursive: true, withFileTypes: true })
 		.filter((entry) => entry.isFile())
-		.map(({ parentPath, name }) => path.relative(paths.upstream, path.join(parentPath, name)))
+		.map(({ parentPath, name }) =>
+			path.relative(paths.upstream, path.join(parentPath, name)).replace(/\\/g, '/'),
+		)
 	for (const file of local) {
 		if (managed.has(file)) continue
 		warnings.push(

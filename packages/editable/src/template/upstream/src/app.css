@@ -1,0 +1,350 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+
+/* Resolve relative radius units where assigned, so nested controls inherit the same length. */
+@property --button-border-radius {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 0px;
+}
+
+@font-face {
+	font-family: 'Inter';
+	src: url('./fonts/InterVariable.woff2') format('woff2');
+	font-weight: 100 900;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'Inter';
+	src: url('./fonts/InterVariable-Italic.woff2') format('woff2');
+	font-weight: 100 900;
+	font-style: italic;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'Libertinos Serif Display';
+	src: url('./fonts/Libertinos-Serif-Display.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'IBM Plex Mono';
+	src: url('./fonts/IBMPlexMono-Regular.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
+:root {
+	/* Main page background color. */
+	--background: oklch(1 0 0);
+	/* Main text and foreground color. */
+	--foreground: oklch(0 0 0);
+	/* Subtle background for secondary surfaces and hover states. */
+	--muted: oklch(0.98 0 0);
+	/* Color for borders, dividers, and other visual lines. */
+	--stroke: oklch(0.92 0 0);
+	/* Text color for secondary or de-emphasized content. */
+	--muted-foreground: oklch(0.55 0 0);
+	/* Strong accent color for primary actions and highlights. */
+	--accent: oklch(0 0 0);
+	/* Text color used on the accent color. */
+	--accent-foreground: oklch(1 0 0);
+
+	/* Primary accent for active editing controls, carets, and selections. */
+	--editing: oklch(60% 0.22 283);
+	/* Low-opacity version of the editing accent for passive highlights. */
+	--editing-muted: oklch(from var(--editing) l c h / 0.1);
+	/* Foreground color for content displayed on the editing accent. */
+	--editing-foreground: var(--background);
+
+	/* Syntax palette from Zed's One Light theme. */
+	/* https://github.com/zed-industries/zed/blob/main/assets/themes/one/one.json */
+	--code-foreground: #242529;
+	--code-comment: #a2a3a7;
+	--code-keyword: #a449ab;
+	--code-string: #649f57;
+	--code-number: #ad6e25;
+	--code-constant: #c18401;
+	--code-function: #5b79e3;
+	--code-type: #3882b7;
+	--code-property: #d3604f;
+	--code-attribute: #5c78e2;
+	--code-punctuation: #4d4f52;
+	--code-escape: #7c7e86;
+	--code-inserted: #50a14f;
+	--code-deleted: #e45649;
+
+	/* Rounded corners for controls; reference pills and popovers derive their shape from this. */
+	--button-border-radius: 3rem;
+	/* Rounded corners for images. */
+	--image-border-radius: 2.2rem;
+}
+
+/* Native syntax ranges leave the editable text and selection DOM untouched. */
+.ew-code-block ::highlight(ew-code-foreground) {
+	color: var(--code-foreground);
+}
+
+.ew-code-block ::highlight(ew-code-comment) {
+	color: var(--code-comment);
+}
+
+.ew-code-block ::highlight(ew-code-deleted) {
+	color: var(--code-deleted);
+}
+
+.ew-code-block ::highlight(ew-code-inserted) {
+	color: var(--code-inserted);
+}
+
+.ew-code-block ::highlight(ew-code-escape) {
+	color: var(--code-escape);
+}
+
+.ew-code-block ::highlight(ew-code-keyword) {
+	color: var(--code-keyword);
+}
+
+.ew-code-block ::highlight(ew-code-string) {
+	color: var(--code-string);
+}
+
+.ew-code-block ::highlight(ew-code-number) {
+	color: var(--code-number);
+}
+
+.ew-code-block ::highlight(ew-code-constant) {
+	color: var(--code-constant);
+}
+
+.ew-code-block ::highlight(ew-code-function) {
+	color: var(--code-function);
+}
+
+.ew-code-block ::highlight(ew-code-property) {
+	color: var(--code-property);
+}
+
+.ew-code-block ::highlight(ew-code-type) {
+	color: var(--code-type);
+}
+
+.ew-code-block ::highlight(ew-code-attribute) {
+	color: var(--code-attribute);
+}
+
+.ew-code-block ::highlight(ew-code-punctuation) {
+	color: var(--code-punctuation);
+}
+
+/* Dim custom selection frames when the editor canvas loses focus. */
+.svedit:not(:has(.svedit-canvas:focus-within))
+	:is(.selected-node-overlay, .selected-property-overlay) {
+	background: oklch(from var(--editing-muted) l 0 h / alpha);
+	outline-color: oklch(from var(--editing) l 0 h);
+}
+
+.svedit:not(:has(.svedit-canvas:focus-within)) .property-selection-overlay {
+	outline-color: oklch(from var(--editing) l 0 h);
+}
+
+/* Website fonts */
+@theme {
+	--font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+	--font-serif: 'Libertinos Serif Display', ui-serif, Georgia, serif;
+	--font-mono:
+		'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
+		'Courier New', monospace;
+}
+
+/* Typography system */
+/******************************************************************/
+
+/* Large display headings use medium weight; smaller headings use semibold. */
+/* Heading1XL */
+@utility display-1 {
+	@apply font-sans text-6xl leading-tight font-medium tracking-tight text-balance lg:text-7xl;
+}
+
+/* Heading1 */
+@utility display-2 {
+	@apply font-sans text-5xl leading-tight font-medium tracking-tight text-balance lg:text-6xl;
+}
+
+/* Heading2 */
+@utility display-3 {
+	@apply font-sans text-4xl leading-tight font-medium tracking-tight text-balance lg:text-5xl;
+}
+
+/* Heading3 */
+@utility display-4 {
+	@apply font-sans text-3xl leading-tight font-medium tracking-tight text-balance lg:text-4xl;
+}
+
+/* Heading4 and gallery titles */
+@utility display-5 {
+	@apply font-sans text-2xl leading-tight font-medium tracking-tight text-balance lg:text-3xl;
+}
+
+/* Body text uses regular weight and a consistent 1.5 line height. */
+/* Small paragraphs and listing descriptions */
+@utility body-sm {
+	@apply font-sans text-sm leading-normal font-normal text-pretty;
+}
+
+/* Standard paragraphs */
+@utility body-base {
+	@apply font-sans text-base leading-normal font-normal text-pretty;
+}
+
+/* Large paragraphs */
+@utility body-lg {
+	@apply font-sans text-lg leading-normal font-normal text-pretty;
+}
+
+/* Introductory paragraphs */
+@utility body-xl {
+	@apply font-sans text-xl leading-normal font-normal text-pretty lg:text-2xl;
+}
+
+/* Vertical block spacing */
+/******************************************************************/
+
+/* Defaults for each edge. Replace the utility with explicit classes for custom spacing. */
+@utility pt-block-generous {
+	@apply pt-10 sm:pt-14 md:pt-16 lg:pt-28;
+}
+
+@utility pt-block-compact {
+	@apply pt-4 lg:pt-7;
+}
+
+@utility pb-block-generous {
+	@apply pb-10 sm:pb-14 md:pb-16 lg:pb-28;
+}
+
+@utility pb-block-compact {
+	@apply pb-4 lg:pb-7;
+}
+
+/* EW-specific utilities */
+@utility ew-bg-checkerboard {
+	background:
+		linear-gradient(
+			45deg,
+			color-mix(in oklch, var(--foreground) 10%, transparent) 25%,
+			transparent 25%
+		),
+		linear-gradient(
+			-45deg,
+			color-mix(in oklch, var(--foreground) 10%, transparent) 25%,
+			transparent 25%
+		),
+		linear-gradient(
+			45deg,
+			transparent 75%,
+			color-mix(in oklch, var(--foreground) 10%, transparent) 75%
+		),
+		linear-gradient(
+			-45deg,
+			transparent 75%,
+			color-mix(in oklch, var(--foreground) 10%, transparent) 75%
+		);
+	background-size: 20px 20px;
+	background-position:
+		0 0,
+		0 10px,
+		10px -10px,
+		-10px 0px;
+	background-color: var(--background);
+}
+
+/* Comment in the block below to enable scroll-triggered reveal animations */
+/*.svedit-canvas[contenteditable='false'] .reveal-hidden {
+	opacity: 0;
+	transform: translateY(30px);
+}
+
+.svedit-canvas[contenteditable='false'] .revealed {
+	opacity: 1;
+	transform: translateY(0);
+	transition:
+		opacity 0.8s cubic-bezier(0, 0, 0.2, 1),
+		transform 0.8s cubic-bezier(0, 0, 0.2, 1);
+}*/
+
+@supports (view-transition-name: root) {
+	@keyframes page_transition_out {
+		from {
+			opacity: 1;
+		}
+
+		to {
+			opacity: 0;
+		}
+	}
+
+	@keyframes page_transition_in {
+		from {
+			opacity: 0;
+		}
+
+		to {
+			opacity: 1;
+		}
+	}
+
+	::view-transition-old(root),
+	::view-transition-new(root) {
+		animation-duration: 280ms;
+		animation-timing-function: ease-in-out;
+		animation-fill-mode: both;
+	}
+
+	::view-transition-old(root) {
+		animation-name: page_transition_out;
+	}
+
+	::view-transition-new(root) {
+		animation-name: page_transition_in;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		::view-transition-old(root),
+		::view-transition-new(root) {
+			animation-duration: 1ms;
+			animation-delay: 0ms;
+		}
+	}
+}
+
+/* Tooltips share the editor surface and stay above scrollable toolbars. */
+.ew-tooltip {
+	@apply fixed inset-auto m-0 max-w-[calc(100vw-1rem)] items-center gap-2 rounded-[min(0.75rem,var(--button-border-radius))] border border-(--stroke) bg-(--background) px-2 py-1.5 font-sans text-[0.8125rem] leading-4 font-normal text-(--foreground);
+}
+
+.ew-tooltip:popover-open {
+	@apply flex;
+}
+
+.ew-shortcut-key {
+	@apply inline-flex min-h-5 min-w-5 items-center justify-center rounded border border-(--stroke) bg-(--muted) px-1 font-sans text-xs leading-4 text-(--foreground);
+}
+
+.ew-shortcut-alternatives {
+	@apply inline-flex overflow-hidden rounded border border-(--stroke) bg-(--muted);
+}
+
+.ew-shortcut-alternatives .ew-shortcut-key {
+	@apply rounded-none border-0 bg-transparent;
+}
+
+.ew-shortcut-alternatives .ew-shortcut-key + .ew-shortcut-key {
+	@apply border-l border-(--stroke);
+}

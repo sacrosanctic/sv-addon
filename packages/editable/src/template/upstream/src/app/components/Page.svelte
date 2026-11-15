@@ -1,0 +1,229 @@
+<script lang="ts">
+	import { get_svedit_context } from '#app/svedit_context.js';
+	import { get_app_context } from '#app/app_context.js';
+	import { page } from '$app/state';
+	import { absolute_page_url, language_alternates } from '#app/seo.js';
+	import { site } from '#app/client_site.js';
+	import { resolve_href } from '#app/document_links.js';
+	import type { DocumentPath } from 'svedit';
+	import type { Nodes } from '#app/document_schema.js';
+	import { TextProperty, Node, NodeArrayProperty } from 'svedit';
+	import Nav from './Nav.svelte';
+	import Banner from './Banner.svelte';
+	import Footer from './Footer.svelte';
+	import MediaProperty from './MediaProperty.svelte';
+	import { extract_page_metadata, get_social_image } from '#app/page_metadata.js';
+	import TableOfContents, { type TocEntry } from './TableOfContents.svelte';
+
+	const svedit = get_svedit_context();
+	const app = get_app_context();
+	let { path }: { path: DocumentPath } = $props();
+	let nav_wrapper_ref: HTMLDivElement | undefined = $state();
+	let nav_height = $state(0);
+	let scroll_y = $state(0);
+	let head_metadata = $derived(extract_page_metadata(svedit.session.doc));
+	let page_title = $derived(app.document_title ?? (head_metadata.title || 'Untitled page'));
+	let page_image: Nodes['image'] = $derived(svedit.session.get([...path, 'image']));
+	let page_image_is_svg = $derived(
+		page_image?.mime_type
+			? page_image.mime_type === 'image/svg+xml'
+			: page_image?.src?.toLowerCase().endsWith('.svg')
+	);
+	let canonical_path = $derived(app.canonical_path ?? (app.slug ? `/${app.slug}` : '/'));
+	let canonical_url = $derived(
+		app.origin && !app.is_new && page.status < 400 ? absolute_page_url(canonical_path, site) : null
+	);
+	let alternates = $derived(
+		canonical_url && app.can_edit ? language_alternates(canonical_path, app.languages) : []
+	);
+	let social_image = $derived(get_social_image(head_metadata.preview_media_node));
+	let social_image_url = $derived(
+		social_image ? `${app.origin || ''}${resolve_href(social_image.url, site)}` : null
+	);
+	let toc_source = $derived.by(() => {
+		const body_node_ids = svedit.session.get([...path, 'body'])?.nodes || [];
+
+		for (let body_index = 0; body_index < Math.min(body_node_ids.length, 3); body_index++) {
+			const body_node = svedit.session.get([...path, 'body', body_index]);
+			if (body_node?.type !== 'listing' && body_node?.type !== 'descriptive_listing') continue;
+
+			const entries: TocEntry[] = [];
+			for (let item_index = 0; item_index < body_node.items.nodes.length; item_index++) {
+				const item = svedit.session.get([...path, 'body', body_index, 'items', item_index]);
+				if (!item?.href) continue;
+				entries.push({
+					href: item.href,
+					title: item.title?.content?.trim() || item.href
+				});
+			}
+
+			if (entries.length > 3) return { source_node_id: body_node.id, entries };
+		}
+
+		return null;
+	});
+
+	// The nav is sticky, so offset anchor scrolls (e.g. /manual#quickstart)
+	// by twice the nav height to prevent content from being covered and leave some space.
+	// The offset is a scroll margin on body anchor targets rather than document-level
+	// scroll padding: padding marks the nav area as obscured, so the browser scrolls
+	// the page up while you drag a text selection inside the nav.
+	// Editing does not need hash-target alignment or anchor offsets.
+	// Hash alignment corrects only the initial load, where the browser scrolls to the target
+	// before the nav is measured. Later runs, e.g. after saving, must not scroll.
+	let hash_target_aligned = false;
+	$effect(() => {
+		const el = nav_wrapper_ref;
+		if (!el || svedit.editable) return;
+
+		const update_nav_height = () => {
+			nav_height = el.offsetHeight;
+		};
+		const align_hash_target = () => {
+			const target_id = window.location.hash.slice(1);
+			if (!target_id) return;
+
+			const target = document.getElementById(decodeURIComponent(target_id));
+			if (!target) return;
+
+			const offset = target.getBoundingClientRect().top - 2 * el.offsetHeight;
+			if (Math.abs(offset) > 1) window.scrollBy(0, offset);
+		};
+
+		update_nav_height();
+		const frame_id = requestAnimationFrame(() => {
+			update_nav_height();
+			if (hash_target_aligned) return;
+			hash_target_aligned = true;
+			align_hash_target();
+		});
+
+		const observer = new ResizeObserver(update_nav_height);
+		observer.observe(el);
+
+		return () => {
+			cancelAnimationFrame(frame_id);
+			observer.disconnect();
+			nav_height = 0;
+		};
+	});
+</script>
+
+<svelte:window bind:scrollY={scroll_y} />
+
+<svelte:head>
+	<title>{page_title}</title>
+	{#if head_metadata.description}
+		<meta name="description" content={head_metadata.description} />
+		<meta property="og:description" content={head_metadata.description} />
+		<meta name="twitter:description" content={head_metadata.description} />
+	{/if}
+	<meta property="og:title" content={page_title} />
+	<meta property="og:type" content="website" />
+	{#if canonical_url}
+		<link rel="canonical" href={canonical_url} />
+		<meta property="og:url" content={canonical_url} />
+		{#each alternates as alternate (alternate.language)}
+			<link
+				rel="alternate"
+				hreflang={alternate.language}
+				href={absolute_page_url(alternate.path, site)}
+			/>
+		{/each}
+	{/if}
+	<meta name="twitter:card" content={social_image_url ? 'summary_large_image' : 'summary'} />
+	<meta name="twitter:title" content={page_title} />
+	{#if social_image_url && social_image}
+		<meta property="og:image" content={social_image_url} />
+		{#if social_image.width && social_image.height}
+			<meta property="og:image:width" content={String(social_image.width)} />
+			<meta property="og:image:height" content={String(social_image.height)} />
+		{/if}
+		{#if social_image.alt}
+			<meta property="og:image:alt" content={social_image.alt} />
+		{/if}
+		<meta name="twitter:image" content={social_image_url} />
+	{/if}
+</svelte:head>
+
+<Node {path}>
+	<div class="page flex min-h-screen flex-col [--row:0]">
+		<!-- The banner sits outside the sticky nav wrapper so it scrolls away in view mode. -->
+		<Banner path={[...path, 'banner']} />
+		<!-- Sticky only in view mode: Svedit's selection overlays can't sit both above
+		and below a sticky nav, so while editing it scrolls with the page. -->
+		<div
+			bind:this={nav_wrapper_ref}
+			class="bg-(--background) text-(--foreground) {svedit.editable ? '' : 'sticky top-0 z-40'}"
+			class:shadow-sm={!svedit.editable && scroll_y > 0}
+		>
+			<Nav path={[...path, 'nav']} />
+		</div>
+		{#if !svedit.editable && toc_source}
+			<TableOfContents
+				source_node_id={toc_source.source_node_id}
+				entries={toc_source.entries}
+				{nav_height}
+			/>
+		{/if}
+		<main
+			class="grow **:[[id]]:scroll-mt-(--ew-anchor-offset)"
+			style="anchor-name: --page-body; --node-caret-boundary: --page-body;"
+			style:--ew-anchor-offset="{2 * nav_height}px"
+		>
+			{#if !svedit.editable && app.page_content}
+				<!-- A route's own content may hold form fields: keep their typing from the canvas,
+				which would take it as document text. Remove once Svedit lets form fields
+				edit themselves (form-fields-in-canvas). -->
+				<div
+					class="contents"
+					onbeforeinput={(event) => event.stopPropagation()}
+					oncompositionstart={(event) => event.stopPropagation()}
+					oncompositionend={(event) => event.stopPropagation()}
+				>
+					{@render app.page_content()}
+				</div>
+			{:else}
+				<NodeArrayProperty class="body-node-array" path={[...path, 'body']} />
+			{/if}
+		</main>
+		<div class="bg-(--background) text-(--foreground)">
+			<Footer path={[...path, 'footer']} />
+		</div>
+		{#if svedit.editable}
+			<div class="border-t border-(--stroke) bg-(--muted) text-(--foreground)">
+				<div class="mx-auto max-w-xl">
+					<div class="px-5 py-24 sm:px-7">
+						<div class="grid w-full max-w-xl grid-cols-[6rem_minmax(0,1fr)] items-center gap-4">
+							<div class="aspect-square w-24">
+								<MediaProperty path={[...path, 'image']} />
+							</div>
+							<div class="flex flex-col justify-center gap-2">
+								<TextProperty
+									path={[...path, 'title']}
+									placeholder="Page title"
+									class="block body-base font-medium"
+								/>
+								<TextProperty
+									path={[...path, 'description']}
+									placeholder="Write a clear summary of this page for search results. Explain what people will find here in 1–2 sentences. Aim for specific, human-readable copy rather than keywords."
+									class="block body-sm text-(--muted-foreground)"
+								/>
+							</div>
+							{#if page_image_is_svg}
+								<p
+									contenteditable="false"
+									role="alert"
+									class="col-span-2 self-start body-sm text-(--editing)"
+								>
+									This SVG won’t work as a page preview on Google, WhatsApp, and other services. Use
+									a PNG, JPEG, or WebP instead.
+								</p>
+							{/if}
+						</div>
+					</div>
+				</div>
+			</div>
+		{/if}
+	</div>
+</Node>

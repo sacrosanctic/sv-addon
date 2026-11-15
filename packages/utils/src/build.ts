@@ -16,8 +16,11 @@ const stripTypescript = (content: string): string => {
 		disableESTransforms: true,
 	})
 
-	code = code.replace(/^\s*[a-z]+;$/gm, '')
 	code = code.replace(/import (.+?) from ['"](.+?)\.ts['"]/g, 'import $1 from "$2.js"')
+	// worker entry points referenced by URL, which vite resolves statically
+	code = code.replace(/new URL\((['"])([^'"]+?)\.ts\1/g, 'new URL($1$2.js$1')
+	// import.meta.glob patterns must match the renamed .js files
+	code = code.replace(/(\*\*\/\*)\.ts(['"])/g, '$1.js$2')
 
 	return code
 }
@@ -34,6 +37,28 @@ const stripJsdoc = (content: string): string => {
 				return `/**${description.replace(/\* $/, '')}*/${whitespace}`
 			},
 		)
+}
+
+const stripMarkupTypescript = (contents: string): string => {
+	// snippet parameters can carry TypeScript annotations in markup,
+	// outside of script blocks
+	let next = contents.replace(
+		/\{#snippet\s+[\w-]+\s*\(([\s\S]*?)\)\}/g,
+		(match, params: string) => {
+			if (!params.includes(':')) return match
+			const { code } = transform(`function _(${params}) {}`, {
+				transforms: ['typescript'],
+				disableESTransforms: true,
+			})
+			const stripped = code.slice(code.indexOf('(') + 1, code.lastIndexOf(')'))
+			return match.replace(params, stripped)
+		},
+	)
+
+	// `value as Type` casts inside brace expressions
+	next = next.replace(/(\{[^{}]*?)\s+as\s+([A-Za-z_$][\w$]*(?:\.[\w$]+)*)\s*(\})/g, '$1$3')
+
+	return next
 }
 
 const stripSvelteTypescript = (contents: string): string => {
@@ -64,6 +89,9 @@ const stripSvelteTypescript = (contents: string): string => {
 	)
 }
 
+const BINARY_PATTERN =
+	/\.(woff2?|ttf|otf|eot|png|jpe?g|gif|webp|avif|ico|mp4|webm|mp3|wav|ogg|pdf|zip|wasm)$/i
+
 export const generateTemplate = (templateDir: string, outputDir: string): void => {
 	try {
 		fs.mkdirSync(outputDir, { recursive: true })
@@ -82,7 +110,18 @@ export const generateTemplate = (templateDir: string, outputDir: string): void =
 
 		const fullPath = path.join(entry.parentPath, entry.name)
 		const name = path.relative(templateDir, fullPath).replace(/\\/g, '/')
-		const contents = fs.readFileSync(fullPath, 'utf-8')
+		const raw = fs.readFileSync(fullPath)
+
+		if (BINARY_PATTERN.test(name)) {
+			const contents = raw.toString('base64')
+			const file = { name, contents, encoding: 'base64' as const }
+			types.typescript.push(file)
+			types.checkjs.push(file)
+			types.none.push(file)
+			continue
+		}
+
+		const contents = raw.toString('utf-8')
 
 		if (name.endsWith('.d.ts')) {
 			if (name.endsWith('app.d.ts')) {
@@ -93,6 +132,18 @@ export const generateTemplate = (templateDir: string, outputDir: string): void =
 		}
 
 		if (name.endsWith('.ts')) {
+			// the migration loader and files key on `.ts` filenames (glob,
+			// validation regex, id slicing) — keep them TypeScript in every
+			// variant, vite compiles them regardless of the project's language
+			if (name.includes('migrations/') || name.endsWith('migrations.ts')) {
+				const contents = stripJsdoc(raw.toString('utf-8'))
+				const file = { name, contents }
+				types.typescript.push(file)
+				types.checkjs.push(file)
+				types.none.push(file)
+				continue
+			}
+
 			const js = stripTypescript(contents)
 			const jsName = name.replace(/\.ts$/, '.js')
 
@@ -103,7 +154,7 @@ export const generateTemplate = (templateDir: string, outputDir: string): void =
 		}
 
 		if (name.endsWith('.svelte')) {
-			const jsContents = stripSvelteTypescript(contents)
+			const jsContents = stripMarkupTypescript(stripSvelteTypescript(contents))
 
 			types.typescript.push({ name, contents: stripJsdoc(contents) })
 			types.checkjs.push({ name, contents: jsContents })
