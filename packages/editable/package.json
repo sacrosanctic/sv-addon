@@ -1,5 +1,5 @@
 {
-	"name": "@sv-addon/TODO",
+	"name": "@sv-addon/editable",
 	"version": "0.0.0",
 	"type": "module",
 	"scripts": {
@@ -10,7 +10,7 @@
 		"prepublishOnly": "npm run build",
 		"publint": "publint",
 		"sync-template": "node ../utils/scripts/sync-template.ts",
-		"release": "pn version patch --tag-version-prefix TODO@ --message \"TODO@%s\"",
+		"release": "pn version patch --tag-version-prefix editable@ --message \"editable@%s\"",
 		"test": "vitest run"
 	},
 	"exports": {
@@ -40,11 +40,11 @@
 		"svelte",
 		"sveltekit"
 	],
-	"description": "sv add-on for TODO",
+	"description": "sv add-on for Editable sites",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/sacrosanctic/sv-addon.git",
-		"directory": "packages/addon-template"
+		"directory": "packages/editable"
 	},
 	"publishConfig": {
 		"access": "public"
