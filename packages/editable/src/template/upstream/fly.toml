@@ -1,0 +1,40 @@
+# Your app's identity — uncomment and set after `fly apps create` (see README → Deploy),
+# then commit. Every fly command and data script in this checkout targets this app.
+# app = "my-site"
+
+# Pick a region near you: https://fly.io/docs/reference/regions/
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  DATA_DIR = "/data"
+  PROTOCOL_HEADER = "fly-forwarded-proto"
+  # The site's language, such as "de"; several for translations, original first ("en,de").
+  LANGUAGES = "en"
+
+[deploy]
+  strategy = "immediate"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+[mounts]
+  source = "data"
+  destination = "/data"
+  initial_size = "1GB"
+  auto_extend_size_threshold = 80
+  auto_extend_size_increment = "1GB"
+  auto_extend_size_limit = "5GB"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_start_machines = true
+  # To suspend the machine when idle, use: auto_stop_machines = "suspend"
+  auto_stop_machines = "off"
+  min_machines_running = 0
+  max_machines_running = 1
+  processes = ["app"]

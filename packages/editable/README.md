@@ -19,4 +19,19 @@ Requires Node.js 24 or later (26 recommended). Set `ADMIN_PASSWORD` and `LANGUAG
 
 ## Options
 
-No options
+### `deploy`
+
+Choose how the site will be deployed — writes the matching deployment files
+and scripts (default `none`):
+
+```shell
+npx sv add @sv-addon/editable=deploy:fly
+```
+
+- `fly` — `fly.toml`, `Dockerfile`, `.dockerignore` for [Fly.io](https://fly.io)
+- `vps` — `Dockerfile`, `docker-compose.yml`, `scripts/vps-deploy.sh` and
+  `scripts/install-litestream.sh`, plus the `vps:*` and `litestream:install`
+  scripts in `package.json`
+- `vercel` — `vercel.json`; the site builds statically there via `VERCEL=1`
+- `docker` — `Dockerfile`, `docker-compose.yml`, `.dockerignore` for any
+  Docker-capable host

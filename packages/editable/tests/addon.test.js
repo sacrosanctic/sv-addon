@@ -12,7 +12,11 @@ const browser = false
 const { test, prepareServer, testCases } = setupTest(
 	{ addon },
 	{
-		kinds: [{ type: 'default', options: { [addon.id]: {} } }],
+		kinds: [
+			{ type: 'default', options: { [addon.id]: {} } },
+			// one kind exercises the deploy option; the default kind checks none
+			{ type: 'deploy-fly', options: { [addon.id]: { deploy: 'fly' } } },
+		],
 		filter: (testCase) => testCase.variant.includes('kit'),
 		browser,
 	},
@@ -46,6 +50,18 @@ test.concurrent.for(testCases)(
 		expect(pkg.devDependencies['@sveltejs/kit']).toBe('^3.0.0')
 		expect(pkg.engines.node).toBe('>=24')
 		expect(pkg.imports['#app/*']).toBe('./src/app/*')
+
+		// upstream's manual, license and agent guidance ship with every site
+		expect(fs.existsSync(path.resolve(cwd, 'README.md'))).toBe(true)
+		expect(fs.existsSync(path.resolve(cwd, 'LICENSE.md'))).toBe(true)
+		expect(fs.existsSync(path.resolve(cwd, 'AGENTS.md'))).toBe(true)
+
+		// deploy files only appear for the matching deploy option
+		const fly = testCase.kind.options[addon.id].deploy === 'fly'
+		expect(fs.existsSync(path.resolve(cwd, 'fly.toml'))).toBe(fly)
+		expect(fs.existsSync(path.resolve(cwd, 'Dockerfile'))).toBe(fly)
+		expect(fs.existsSync(path.resolve(cwd, 'vercel.json'))).toBe(false)
+		expect(pkg.scripts['vps:deploy']).toBeUndefined()
 
 		// For browser testing
 		if (browser) {

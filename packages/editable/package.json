@@ -5,7 +5,7 @@
 	"scripts": {
 		"build": "tsdown",
 		"demo-add": "pnpm build && sv add file:../ --cwd demo --no-git-check --no-install",
-		"demo-add:ci": "pnpm build && sv add file:../ --cwd demo --no-git-check --no-download-check --no-install",
+		"demo-add:ci": "pnpm build && sv add \"file:../=deploy:none\" --cwd demo --no-git-check --no-download-check --no-install",
 		"demo-create": "sv create demo --types ts --template minimal --no-add-ons --no-install",
 		"prepublishOnly": "npm run build",
 		"publint": "publint",

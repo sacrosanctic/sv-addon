@@ -101,13 +101,48 @@ const scripts = {
 const BINARY_PATTERN =
 	/\.(woff2?|ttf|otf|eot|png|jpe?g|gif|webp|avif|ico|mp4|webm|mp3|wav|ogg|pdf|zip|wasm)$/i
 
-const options = defineAddonOptions().build()
+// scripts added when the deploy option calls for them
+const deploy_scripts = {
+	'vps:deploy': './scripts/vps-deploy.sh',
+	'vps:env': './scripts/vps-deploy.sh env',
+	'vps:status': './scripts/vps-deploy.sh status',
+	'vps:logs': './scripts/vps-deploy.sh logs',
+	'litestream:install': './scripts/install-litestream.sh',
+}
+
+// upstream deploy files, written only for the matching deploy option
+const deploy_files = {
+	fly: ['Dockerfile', '.dockerignore', 'fly.toml'],
+	vps: [
+		'Dockerfile',
+		'docker-compose.yml',
+		'scripts/vps-deploy.sh',
+		'scripts/install-litestream.sh',
+	],
+	vercel: ['vercel.json'],
+	docker: ['Dockerfile', 'docker-compose.yml', '.dockerignore'],
+}
+
+const options = defineAddonOptions()
+	.add('deploy', {
+		question: 'How will the site be deployed?',
+		type: 'select',
+		default: 'none',
+		options: [
+			{ value: 'none', label: 'None', hint: 'decide later' },
+			{ value: 'fly', label: 'Fly.io', hint: 'fly.toml, Dockerfile' },
+			{ value: 'vps', label: 'VPS', hint: 'docker, scripts/vps-deploy.sh' },
+			{ value: 'vercel', label: 'Vercel', hint: 'vercel.json' },
+			{ value: 'docker', label: 'Docker', hint: 'Dockerfile, docker-compose.yml' },
+		],
+	})
+	.build()
 
 export default defineAddon({
 	id: '@sv-addon/editable',
 	options,
 
-	run: ({ cwd, file, packageManager, sv }) => {
+	run: ({ cwd, file, options, packageManager, sv }) => {
 		for (const [pkg, version] of Object.entries(dependencies)) sv.dependency(pkg, version)
 		for (const [pkg, version] of Object.entries(devDependencies)) sv.devDependency(pkg, version)
 
@@ -121,6 +156,14 @@ export default defineAddon({
 		const variant = type === 'typescript' ? 'typescript' : 'none'
 		const { generated } = templatePaths(path.join(import.meta.dirname, TEMPLATE_SOURCE))
 		writeTemplate(variant, generated, (name, contents) => {
+			// deploy files are synced but only written for the matching option;
+			// files several options share (Dockerfile) are gated by membership
+			if (
+				Object.values(deploy_files).some((files) => files.includes(name)) &&
+				!deploy_files[options.deploy]?.includes(name)
+			) {
+				return
+			}
 			if (BINARY_PATTERN.test(name)) {
 				fs.writeFileSync(path.join(cwd, name), Buffer.from(contents(), 'base64'))
 			} else {
@@ -151,6 +194,11 @@ export default defineAddon({
 				for (const [name, script] of Object.entries(scripts)) {
 					data.scripts[name] ??= script
 				}
+				if (options.deploy === 'vps') {
+					for (const [name, script] of Object.entries(deploy_scripts)) {
+						data.scripts[name] ??= script
+					}
+				}
 			}),
 		)
 
@@ -158,6 +206,27 @@ export default defineAddon({
 			if (content) return false // leave an existing .env alone
 			return `ADMIN_PASSWORD="change-me"\nORIGIN="http://localhost:5173"\nLANGUAGES="en"\n`
 		})
+	},
+
+	nextSteps: ({ options }) => {
+		switch (options.deploy) {
+			case 'fly':
+				return [
+					'Uncomment and set `app` in fly.toml after `fly apps create`, then `fly deploy` (see the manual).',
+				]
+			case 'vps':
+				return [
+					'Deploy with `pnpm vps:deploy user@host domain`, manage env with `pnpm vps:env` (see the manual).',
+				]
+			case 'vercel':
+				return [
+					'Push the repo to Vercel; the site builds statically there via VERCEL=1 and vercel.json.',
+				]
+			case 'docker':
+				return ['Build and run the container with `docker compose up` (see the manual).']
+			default:
+				return []
+		}
 	},
 
 	setup: ({ isKit, unsupported }) => {
