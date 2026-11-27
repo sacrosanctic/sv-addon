@@ -3,7 +3,7 @@
 	"repo": "michael/editable",
 	"dir": "",
 	"defaultRef": "stable",
-	"exclude": [".gitignore", ".npmrc", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"],
+	"exclude": [".gitignore", ".npmrc", ".github/**", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"],
 	"moves": {
 		"src/app.css": "src/routes/layout.css"
 	},
@@ -22,6 +22,11 @@
 			"files": "src/app.css",
 			"pattern": "url\\('\\./fonts/",
 			"replacement": "url('../fonts/"
+		},
+		{
+			"files": "Dockerfile",
+			"pattern": "; Dependabot proposes updates \\(\\.github/dependabot\\.yml\\)",
+			"replacement": ""
 		},
 		{
 			"files": [
@@ -51,8 +56,6 @@
 		"files": [
 			".dockerignore",
 			".env.example",
-			".github/dependabot.yml",
-			".github/workflows/lint.yml",
 			".mcp.json",
 			".nvmrc",
 			".prettierignore",

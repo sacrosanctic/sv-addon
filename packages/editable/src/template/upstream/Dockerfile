@@ -1,6 +1,6 @@
 # syntax = docker/dockerfile:1
 
-# Pinned to an exact release; Dependabot proposes updates (.github/dependabot.yml).
+# Pinned to an exact release.
 FROM node:26.13.1-slim AS base
 
 LABEL fly_launch_runtime="Node.js"
