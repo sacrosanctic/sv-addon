@@ -86,17 +86,17 @@
 
 	let cancel_command = $derived(app_commands.cancel_editing ?? null);
 	let cancel_button_label = $derived(cancel_command?.label || 'Cancel');
-	let can_browse_pages = $derived(app.has_backend && app.is_editor && !editable);
-	let can_create_pages = $derived(app.has_backend && app.is_editor);
-	let can_manage_current_page = $derived(app.has_backend && app.is_editor && app.can_edit);
+	let can_browse_pages = $derived(app.is_editor && !editable);
+	let can_create_pages = $derived(app.is_editor);
+	let can_manage_current_page = $derived(app.is_editor && app.can_edit);
 	// Anyone signed in gets the menu, to log out; editors also find the page actions there.
-	let can_logout = $derived(app.has_backend && app.is_signed_in && !editable);
+	let can_logout = $derived(app.is_signed_in && !editable);
 	let page_menu_label = $derived(app.is_editor ? 'Page actions' : 'Account');
 	// Buttons and menu entries an app adds for people signed in, such as links to its own pages.
 	let ToolbarItems = $derived(session.config.system_components?.toolbar_items);
 	let MenuItems = $derived(session.config.system_components?.menu_items);
 	let can_edit_document = $derived(
-		(app.is_demo_mode || !app.has_backend || app.is_editor) && !app_commands.edit_document.disabled
+		(app.is_demo_mode || app.is_editor) && !app_commands.edit_document.disabled
 	);
 	let can_show_read_toolbar = $derived(
 		can_create_pages ||
@@ -150,8 +150,6 @@
 		session.selection?.type === 'node' &&
 			Math.abs(session.selection.anchor_offset - session.selection.focus_offset) === 1
 	);
-
-	let file_input_ref = $state(null);
 
 	// How far the virtual keyboard overlaps the layout viewport. 0 on browsers that
 	// resize it themselves (interactive-widget in app.html).
@@ -207,27 +205,16 @@
 		restore_canvas_focus(event);
 	}
 
-	function cache_replace_media_path(path) {
-		document.documentElement.dataset.replaceMediaPath = JSON.stringify(path);
-	}
-
 	function handle_edit_image_click(event) {
 		handle_btn_click(event, session.commands.edit_image);
 	}
 
 	function handle_edit_document_click() {
-		if (app.is_demo_mode && app.has_backend && !app.is_editor) {
+		if (app.is_demo_mode && !app.is_editor) {
 			app.edit_for_fun();
 			return;
 		}
 		app_commands.edit_document.execute();
-	}
-
-	function handle_replace_image_click() {
-		if (session.selection?.type !== 'property') return;
-		cache_replace_media_path(session.selection.path);
-		// Opens a file dialog, so focus intentionally leaves the canvas here.
-		file_input_ref?.click();
 	}
 
 	async function handle_file_selected(e) {
@@ -256,9 +243,10 @@
 	const tw_toolbar_btn =
 		'pointer-events-auto inline-flex size-9 flex-none items-center justify-center rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] border-0 bg-transparent p-0 text-(--foreground) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing)';
 	const tw_toolbar_btn_disabled = 'cursor-default opacity-40';
-	const tw_toolbar_btn_hover = 'cursor-pointer hover:bg-(--muted) active:bg-(--foreground)/10';
+	const tw_toolbar_btn_hover =
+		'cursor-pointer transition-colors hover:bg-(--muted) active:bg-(--foreground)/10';
 	const tw_page_actions_item =
-		'flex min-h-10 w-full items-center rounded-[max(0px,calc(min(1rem,var(--button-border-radius))-0.25rem-1px))] border-0 bg-transparent px-3 py-2.5 text-start text-sm leading-5 font-normal whitespace-nowrap text-(--foreground) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) not-disabled:cursor-pointer not-disabled:hover:bg-(--muted) not-disabled:active:bg-(--foreground)/10 disabled:cursor-default disabled:text-(--muted-foreground) pointer-coarse:min-h-11';
+		'flex min-h-10 w-full items-center rounded-[max(0px,calc(min(1rem,var(--button-border-radius))-0.25rem-1px))] border-0 bg-transparent px-3 py-2.5 text-start text-sm leading-5 font-normal whitespace-nowrap text-(--foreground) transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) not-disabled:cursor-pointer not-disabled:hover:bg-(--muted) not-disabled:active:bg-(--foreground)/10 disabled:cursor-default disabled:text-(--muted-foreground) pointer-coarse:min-h-11';
 
 	// preventDefault keeps focus and selection in the canvas; the command runs on
 	// click, which fires for both mouse and keyboard.
@@ -381,7 +369,7 @@
 	{/if}
 	{#if cancel_command && !cancel_command.disabled}
 		<button
-			class="pointer-events-auto inline-flex min-h-9 w-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] border-0 bg-transparent p-0 text-sm leading-5 font-medium text-(--foreground) hover:bg-(--muted) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) active:bg-(--foreground)/10 sm:w-auto sm:px-3 sm:py-2"
+			class="pointer-events-auto inline-flex min-h-9 w-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] border-0 bg-transparent p-0 text-sm leading-5 font-medium text-(--foreground) transition-colors hover:bg-(--muted) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) active:bg-(--foreground)/10 sm:w-auto sm:px-3 sm:py-2"
 			onclick={() => cancel_command.execute()}
 			use:tooltip={{ label: 'Cancel editing', keys: ['⌃', '⎋'] }}
 			aria-label={cancel_button_label}
@@ -396,7 +384,7 @@
 
 	{#if !app_commands.save_page.disabled}
 		<button
-			class="pointer-events-auto inline-flex min-h-9 w-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] border-0 bg-transparent p-0 text-sm leading-5 font-medium text-(--editing) hover:bg-(--editing-muted) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) active:bg-(--editing)/15 sm:w-auto sm:px-3 sm:py-2"
+			class="pointer-events-auto inline-flex min-h-9 w-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] border-0 bg-transparent p-0 text-sm leading-5 font-medium text-(--editing) transition-colors hover:bg-(--editing-muted) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) active:bg-(--editing)/15 sm:w-auto sm:px-3 sm:py-2"
 			onclick={() => app_commands.save_page.execute()}
 			use:tooltip={{ label: 'Save changes', keys: ['⌘', 'S'] }}
 			aria-label="Save changes"
@@ -673,6 +661,33 @@
 										</svg>
 									</button>
 
+									<!-- Strikethrough -->
+									<button
+										class="{tw_toolbar_btn} {session.commands.toggle_strikethrough?.disabled
+											? tw_toolbar_btn_disabled
+											: tw_toolbar_btn_hover}"
+										class:!text-(--editing)={session.commands.toggle_strikethrough?.active}
+										class:!bg-(--editing-muted)={session.commands.toggle_strikethrough?.active}
+										onmousedown={handle_btn_mousedown}
+										onclick={(e) => handle_btn_click(e, session.commands.toggle_strikethrough)}
+										aria-label="Strikethrough"
+										use:tooltip={{ label: 'Strikethrough', keys: ['⌘', '⇧', 'X'] }}
+									>
+										<svg
+											class="size-6"
+											viewBox="0 0 24 24"
+											fill="none"
+											xmlns="http://www.w3.org/2000/svg"
+											aria-hidden="true"
+										>
+											<path
+												d="M16.5 7.5C16.5 5.5 14.5 4.5 12 4.5C9.5 4.5 7.5 5.6 7.5 7.75C7.5 9.6 9.2 10.4 11 11M14 13.25C15.6 14 16.5 15 16.5 16.4C16.5 18.5 14.5 19.5 12 19.5C9.5 19.5 7.5 18.4 7.5 16.5M4.5 12H19.5"
+												stroke="currentColor"
+												stroke-linecap="round"
+											/>
+										</svg>
+									</button>
+
 									<!-- Code -->
 									<button
 										class="{tw_toolbar_btn} {session.commands.toggle_code?.disabled
@@ -792,7 +807,7 @@
 										id="replace-media-btn"
 										class="{tw_toolbar_btn} {tw_toolbar_btn_hover}"
 										onmousedown={handle_btn_mousedown}
-										onclick={handle_replace_image_click}
+										onclick={() => session.commands.replace_media.execute()}
 										use:tooltip={{ label: 'Replace image', keys: ['⏎'] }}
 										aria-label="Replace image"
 									>
@@ -876,6 +891,28 @@
 											</svg>
 										</button>
 									{/if}
+									{#if session.selection?.type === 'node' && !is_node_caret && (!session.commands.cycle_colorset?.disabled || session.commands.cycle_colorset?.needs_section)}
+										<!-- Several blocks outside a section need one first: grouping changes their spacing. -->
+										<button
+											class="{tw_toolbar_btn} {session.commands.cycle_colorset?.disabled
+												? tw_toolbar_btn_disabled
+												: tw_toolbar_btn_hover}"
+											class:!text-(--editing)={session.commands.cycle_colorset?.active}
+											class:!bg-(--editing-muted)={session.commands.cycle_colorset?.active}
+											onmousedown={handle_btn_mousedown}
+											onclick={(e) => handle_btn_click(e, session.commands.cycle_colorset)}
+											use:tooltip={session.commands.cycle_colorset?.needs_section
+												? { label: 'Create a section first', keys: ['⌘', '⇧', 'S'] }
+												: { label: 'Section color', keys: ['⌃', '⇧', 'F'] }}
+											aria-label="Section color"
+											aria-disabled={session.commands.cycle_colorset?.disabled}
+										>
+											<svg class="size-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+												<circle cx="12" cy="12" r="7.5" stroke="currentColor" />
+												<path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor" />
+											</svg>
+										</button>
+									{/if}
 									<button
 										class="{tw_toolbar_btn} aspect-square {tw_toolbar_btn_hover}"
 										onmousedown={handle_btn_mousedown}
@@ -908,7 +945,6 @@
 							<!-- Hidden file input for replace-image -->
 							<input
 								id="replace-media-input"
-								bind:this={file_input_ref}
 								type="file"
 								accept="image/*,video/*"
 								class="hidden"

@@ -76,47 +76,57 @@ From here on, `git push` saves your work to your own repo. To bring in Editable 
 
 ### Styling
 
-With the development server running, open the [design system](http://localhost:5173/design-system) in your browser to explore typography, spacing, buttons, and editor pills. Inspect its [source code](src/routes/design-system/+page.svelte) for the corresponding markup and styles.
+With the development server running, open the [design system](http://localhost:5173/design-system) in your browser to explore typography, spacing, buttons, and editor pills. Inspect its source in `src/routes/design-system/+page.svelte` for the corresponding markup and styles.
 
 When customizing your Editable site, ideally update the design system first, then apply those changes to the actual site components. This gives you a concrete visual reference to work from and helps keep the site consistent, whether you build it with an agent or edit the code manually.
 
-Adjust the colors and fonts directly in `src/app.css`:
+Adjust the colors and fonts directly in `src/app.css`. Colors come in color sets: set 1 is the page, and the color button in the editor toolbar switches a section, or a single block, to set 2 or 3. Each set assigns every color token, so everything inside it stays readable:
 
 ```css
 /* src/app.css */
 
-:root {
+:root,
+.ew-colorset-1 {
 	/* Main page background color. */
-	--background: oklch(1 0 0);
+	--background: oklch(100% 0 0);
 	/* Main text and foreground color. */
-	--foreground: oklch(0 0 0);
+	--foreground: oklch(40.5% 0 0);
 	/* Subtle background for secondary surfaces and hover states. */
-	--muted: oklch(0.98 0 0);
+	--muted: oklch(97.9% 0 0);
 	/* Color for borders, dividers, and other visual lines. */
-	--stroke: oklch(0.92 0 0);
+	--stroke: oklch(88.5% 0 0);
 	/* Text color for secondary or de-emphasized content. */
-	--muted-foreground: oklch(0.55 0 0);
-	/* Strong accent color for primary actions and highlights. */
-	--accent: oklch(0 0 0);
+	--muted-foreground: oklch(55% 0.001 106);
+	/* Accent for accented actions and highlights: your choice, such as the foreground or a brand color. */
+	--accent: oklch(55.8% 0.185 282);
 	/* Text color used on the accent color. */
-	--accent-foreground: oklch(1 0 0);
+	--accent-foreground: var(--background);
 
 	/* Primary accent for active editing controls, carets, and selections. */
-	--editing: oklch(60% 0.22 283);
+	--editing: oklch(55.8% 0.185 282);
 	/* Low-opacity version of the editing accent for passive highlights. */
 	--editing-muted: oklch(from var(--editing) l c h / 0.1);
 	/* Foreground color for content displayed on the editing accent. */
 	--editing-foreground: var(--background);
+}
 
+/* Color set 2: color set 1 with background and muted swapped, so muted boxes turn white. */
+.ew-colorset-2 {
+	--background: oklch(97.9% 0 0);
+	--muted: oklch(100% 0 0);
+	/* … and the other color tokens, as in color set 1 */
+}
+
+:root {
 	/* Rounded corners for buttons and navigation items. */
 	--button-border-radius: 3rem;
 	/* Rounded corners for images. */
-	--image-border-radius: 2.2rem;
+	--image-border-radius: 0rem;
 }
 
 /* Type scale — adjust any of these utilities to match your style. */
 @utility display-1 {
-	@apply font-serif text-6xl leading-tight tracking-tight text-balance lg:text-7xl;
+	@apply font-sans text-5xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-6xl;
 }
 ```
 
@@ -175,7 +185,7 @@ The `Nodes['hero']` annotation types the node against the schema, so `hero.` aut
 `Node` wraps the output of a node component. It gives the rendered element its document identity and connects selection, visibility tracking, node-array marks and annotations, and editor positioning:
 
 ```svelte
-<Node tag="section" class="ew-hero bg-(--background) text-(--foreground)" {path}>
+<Node tag="section" class="ew-hero text-(--foreground)" {path}>
 	<!-- The Hero's ordinary Svelte layout -->
 </Node>
 ```
@@ -331,7 +341,7 @@ For ordinary content components, the vocabulary is small:
 - `MediaProperty` is Editable's ready-made `CustomProperty` for images and videos.
 - `SizableViewbox` optionally adds editor-controlled sizing around media.
 
-The first four come from `svedit`; the last two live in `src/app/components`. Components such as `Display`, `ButtonGroup`, and `SupportingMedia` are useful compositions of these pieces, not additional editing primitives. System components such as node gaps, carets, and selection markers are wired into the editor shell and normally do not appear in your content components.
+The first four come from `svedit`; the last two live in `src/app/components`. Components such as `ButtonGroup` and `SupportingMedia` are useful compositions of these pieces, not additional editing primitives. System components such as node gaps, carets, and selection markers are wired into the editor shell and normally do not appear in your content components.
 
 ## Content model
 
@@ -375,8 +385,8 @@ page {
 	description: text    // no marks
 	image: image         // preview image for page metadata
 	body: [prose | prose_grid | figure | captioned_figure | gallery | feature |
-	       titled_gallery | descriptive_gallery | listing | descriptive_listing |
-	       accordion | code_block]
+	       double_feature | titled_gallery | descriptive_gallery | listing |
+	       descriptive_listing | tabs | accordion | code_block]
 	                     // supports section marks for visual grouping
 	banner: banner
 	nav: nav
@@ -392,7 +402,7 @@ nav {
 }
 
 nav_link { href, target, label: text }
-nav_button { layout: primary | secondary, href, target, label: text }   // type-switches with nav_link
+nav_button { layout: primary | primary-accent | secondary, href, target, label: text }   // type-switches with nav_link
 nav_media { href, target, media: image | video }
 
 footer {
@@ -408,28 +418,32 @@ footer_link { href, target, label: text }
 
 ```ts
 // rich content = paragraph_sm | paragraph | paragraph_lg | paragraph_xl |
-//                heading_1_xl | heading_1 … heading_4 | list | supporting_media | button_group
+//                heading_1_xl | heading_1 … heading_4 | eyebrow | list | supporting_media |
+//                button_group
 
 prose { layout: narrow-left | narrow-center | narrow-right | narrow-centered-text |
                 wide-left | wide-centered-text, body: [rich content] }
-prose_grid { layout: plain | plain-centered-text | boxed | boxed-centered-text,
+prose_grid { layout: plain | plain-centered-text | outlined | outlined-centered-text | boxed |
+                     boxed-centered-text | boxed-accent | boxed-accent-centered-text,
              items: [prose_grid_item] }
 prose_grid_item { body: [rich content] }
 
 // the paragraph and heading family share one shape:
 paragraph, paragraph_sm, paragraph_lg, paragraph_xl,
-heading_1_xl, heading_1 … heading_4 {
+heading_1_xl, heading_1 … heading_4, eyebrow {
 	layout: regular | muted
-	content: text      // marks: strong, emphasis, code, highlight, link
+	content: text      // marks: strong, emphasis, strikethrough, code, highlight, link
 }
 
 list { layout: square | check | decimal | lower-alpha, list_items: [list_item] }
-list_item { content: text }                        // marks: strong, emphasis, code, highlight, link
+list_item { content: text }                        // marks: strong, emphasis, strikethrough, code, highlight, link
 
-code_block { layout: plain | [language id], content: text } // monospaced, preserves whitespace, no marks
+code_block { layout: narrow-left | narrow-center | narrow-right | wide,
+             language: plain | [language id], wrap_lines: boolean,
+             content: text } // monospaced, preserves whitespace, no marks
 ```
 
-Code blocks use `layout` to select a language in the toolbar variant picker. `plain` (the default) leaves highlighting off. Twinkleplop highlights selected languages in both view and edit mode. Language grammars load on demand, and the native range painter loads only when editing. View rendering awaits its grammar during server rendering and hydration; editing stays plain until the grammar loads. Editing uses native CSS highlight ranges without changing Svedit’s text DOM. Updates are batched to animation frames and pause during IME composition. Blocks exceeding 50,000 UTF-16 code units or 4,000 syntax ranges use plain text editing to keep highlighting work bounded; they still highlight in view mode. Highlighting resumes automatically when the block is shortened. Browsers without the CSS Custom Highlight API retain plain text editing. Supported language ids are listed in [src/app/code_languages.ts](src/app/code_languages.ts). Markdown imports preserve supported fence languages and common aliases such as `js`, `ts`, and `sh`. Existing preformatted nodes migrate to plain code blocks.
+Code blocks are placed with `layout`, like prose, and always keep their text left-aligned. Their `language` and `wrap_lines` are set in a popover above the block, which appears while the caret is in the block or the block is selected. `plain` (the default) leaves highlighting off. Long lines scroll sideways unless `wrap_lines` is on. A copy button sits beside the first line, in a column of its own, so it never covers code. Twinkleplop highlights selected languages in both view and edit mode. Language grammars load on demand, and the native range painter loads only when editing. View rendering awaits its grammar during server rendering and hydration; editing stays plain until the grammar loads. Editing uses native CSS highlight ranges without changing Svedit’s text DOM. Updates are batched to animation frames and pause during IME composition. Blocks exceeding 50,000 UTF-16 code units or 4,000 syntax ranges use plain text editing to keep highlighting work bounded; they still highlight in view mode. Highlighting resumes automatically when the block is shortened. Browsers without the CSS Custom Highlight API retain plain text editing. Supported language ids are listed in `src/app/code_languages.ts`. Markdown imports preserve supported fence languages and common aliases such as `js`, `ts`, and `sh`. Existing preformatted nodes migrate to plain code blocks.
 
 **Media** — `image` and `video` share one shape and are interchangeable wherever media is allowed:
 
@@ -448,7 +462,7 @@ image, video {
 
 figure { layout: wide | narrow-left | narrow-center | narrow-right | flush | full-bleed,
          href, target, media: image | video }
-captioned_figure { href, target, media: image | video, caption: text }   // caption marks: strong, emphasis, code, highlight, link
+captioned_figure { layout: caption-below | caption-right | caption-left, href, target, media: image | video, caption: text }   // caption marks: strong, emphasis, strikethrough, code, highlight, link
 supporting_media {
 	href, target
 	media_max_width: integer      // 0 = no maximum
@@ -460,18 +474,23 @@ supporting_media {
 **Collections and buttons**:
 
 ```ts
-gallery { layout: mixed | portraits | squares | landscapes | compact-landscapes,
+gallery { layout: mixed | alternating | portraits | squares-2-columns | squares-3-columns |
+                  squares | landscapes | compact-landscapes,
           gallery_items: [gallery_item] }
 gallery_item { href, target, media: image | video }
 
-titled_gallery { layout: cards | compact, items: [titled_gallery_item] }
+titled_gallery { layout: cards-3-columns | outlined-3-columns | cards-2-columns | outlined-2-columns | compact |
+                         carousel-3-columns | carousel-2-columns | carousel-compact,
+                 items: [titled_gallery_item] }
 titled_gallery_item {
 	href, target
 	media: image | video
 	title: text          // single line; marks: emphasis, highlight
 }
 
-descriptive_gallery { layout: cards | compact, items: [descriptive_gallery_item] }
+descriptive_gallery { layout: cards-3-columns | outlined-3-columns | cards-2-columns | outlined-2-columns | compact |
+                              carousel-3-columns | carousel-2-columns | carousel-compact,
+                      items: [descriptive_gallery_item] }
 descriptive_gallery_item {
 	href, target
 	media: image | video
@@ -496,17 +515,26 @@ descriptive_listing_item {
 	meta: text           // single line, optional; marks: emphasis, highlight
 }
 
+tabs { items: [tab] }  // the tab linking to the current page is highlighted
+tab {
+	href, target
+	label: text          // single line
+}
+
 accordion { layout: narrow-left | narrow-center | narrow-right | full-width | two-columns,
             items: [accordion_item] }
 accordion_item {
 	title: text          // single line; marks: emphasis, highlight
-	body: [rich content without headings]
+	body: [rich content without headings or eyebrows]
 }
 
-feature { layout: image-right | image-left, href, target, media: image | video, body: [rich content] }
+feature { layout: image-right | image-left | outlined-image-right | outlined-image-left, href, target, media: image | video, body: [rich content] }
+double_feature { layout: plain | outlined, start: double_feature_item, end: double_feature_item }
+double_feature_item { href, target, media: image | video, body: [rich content] }
 
-button_group { buttons: [button] }
-button { layout: primary | secondary | link, href, target, label: text }
+button_group { layout: tight | regular | loose, buttons: [button | media_button] }
+button { layout: primary | primary-accent | secondary | link (each also -small), href, target, label: text }
+media_button { layout: regular | small | tiny, href, target, media: image | video }   // e.g. social media icons
 ```
 
 **Marks and annotations** — both attach a separate node to a half-open range using the same shape. For text, offsets address character positions; for node arrays, they address child-node positions. `start_offset` is included and `end_offset` is excluded:
@@ -522,9 +550,9 @@ button { layout: primary | secondary | link, href, target, label: text }
 Marks are part of the rendered content: formatting such as emphasis and links for text, or grouping such as sections for node arrays. They are mutually exclusive within a property, so marked ranges cannot overlap. Editable defines these mark types:
 
 ```ts
-strong, emphasis, code, highlight   // no properties
-link { href, target }               // internal links use root-relative page URLs
-section                             // groups a range of page body blocks
+strong, emphasis, strikethrough, code, highlight   // no properties
+link { href, target }                              // internal links use root-relative page URLs
+section { colorset }                               // groups a range of page body blocks in a color set
 ```
 
 Annotations are metadata layered over content, such as comments, review markers, or application-specific labels. They may overlap marks and other annotations. Svedit preserves and transforms their ranges, but does not render them in place; your application interprets them through CSS classes, component props, or overlay UI.
@@ -571,6 +599,10 @@ export const MAX_VIDEO_FILESIZE = 100 * 1000 * 1000; // hard ceiling in bytes (1
 ```
 
 Automatic processing accepts inputs up to 2 GiB (about 2.15 GB); transcoding requires a known duration and one video track. Browser codec support determines which files can be processed, and even unchanged videos need decoding support for their poster. Audio is preserved or converted; unsupported audio causes an error rather than being silently dropped. Compatible transparent WebM is kept unchanged within the size limit; oversized transparent video needs manual optimization.
+
+### Other files
+
+Uploads take images and videos only. To offer other downloads, such as a PDF or a zip, add the file to `static/` in your repo and link to its path, like `/downloads/price-list.pdf`. Turn on **Open in new tab** for such links: in the same tab, the site treats the path as a page and shows "Page not found".
 
 ## Create a custom node type
 
@@ -664,7 +696,7 @@ Create `src/app/components/Hero.svelte`. It reads the node at `path`, renders ea
 	</div>
 {/snippet}
 
-<Node class="ew-hero bg-(--background) text-(--foreground)" {path}>
+<Node class="ew-hero text-(--foreground)" {path}>
 	<div class="mx-auto max-w-7xl">
 		{#if layout === 'side-by-side'}
 			<div class="grid items-center gap-10 px-5 py-16 sm:px-7 md:grid-cols-2">
@@ -724,7 +756,7 @@ From here it's just iteration: add calls to action, give editors control over th
 
 Deploy your local site to a public URL in a few steps.
 
-Editable runs on any VPS — all you need is Node.js, and the included `Dockerfile` works with any platform that supports Docker (see [Deploy to a VPS](#deploy-to-a-vps-experimental)). The repository ships ready-made for [Fly.io](https://fly.io), which remains the recommended default: machines scale to zero and wake in well under a second, so a personal site costs next to nothing to run. Install [flyctl](https://fly.io/docs/flyctl/install/), then sign in (opens your browser; creates a free account if you don't have one):
+Editable runs on any VPS — all you need is Node.js, and the included `Dockerfile` works with any platform that supports Docker (see [Deploy to a VPS](#deploy-to-a-vps-experimental)). The repository ships ready-made for [Fly.io](https://fly.io), which remains the recommended default: a machine can suspend when idle (`auto_stop_machines = "suspend"` in `fly.toml`) and wakes in well under a second, so a personal site costs next to nothing to run. Install [flyctl](https://fly.io/docs/flyctl/install/), then sign in (opens your browser; creates a free account if you don't have one):
 
 ```sh
 fly auth login
@@ -752,9 +784,9 @@ Set the secrets. `ORIGIN` must be your app's public URL, so canonical links and 
 
 ```sh
 fly secrets set \
-  ORIGIN="https://my-site.fly.dev" \
-  BODY_SIZE_LIMIT='100M' \
-  ADMIN_PASSWORD='pick-a-strong-password'
+	ORIGIN="https://my-site.fly.dev" \
+	BODY_SIZE_LIMIT='100M' \
+	ADMIN_PASSWORD='pick-a-strong-password'
 ```
 
 Set your site's language in `fly.toml` under `[env]`, such as `LANGUAGES = "de"`. It's not a secret, so it lives with the app's configuration.
@@ -821,6 +853,16 @@ fly deploy
 
 Without this step, the site may redirect to its `fly.dev` address and generate the wrong canonical and social metadata.
 
+### Add your license key
+
+Editable is free for non-commercial websites. A commercial website needs a [license](https://editable.website/#pricing) for its domain. Until a license key is set, editors see a short hint about licensing in edit mode. Set the key as a secret, or in `.env` to hide the hint locally:
+
+```sh
+fly secrets set LICENSE_KEY="EDITABLE_V2_…"
+```
+
+Editable does not check the key itself. To see whether a key is valid, paste it into [editable.website/verify-license](https://editable.website/verify-license).
+
 ### Cache assets with Cloudflare
 
 Cloudflare provides a free CDN and reduces bandwidth and file-serving work on your web server. Delegate your domain's nameservers to Cloudflare, and enable the proxy (orange cloud) for the DNS records that point to your site. Then add a **Cache Rule** for `/assets/`:
@@ -846,7 +888,7 @@ Create the server with your ssh key installed, point your domain's A record at i
 pnpm vps:deploy root@203.0.113.10 my-site.example.com
 ```
 
-The first run provisions the server — Docker, [Caddy](https://caddyserver.com) as the TLS-terminating reverse proxy, swap on machines with less than 2 GB RAM — asks you for an admin password, builds the Docker image locally, streams it over ssh, and starts the site. The server never needs access to your git repository or the memory to run a build. Your content lives in `/data` on the server — the same path Fly.io mounts and the same path inside the container; deploys replace the container and never touch that folder.
+The first run provisions the server — Docker, [Caddy](https://caddyserver.com) as the TLS-terminating reverse proxy, swap on machines with less than 2 GB RAM — copies `LANGUAGES` from your local `.env` (it stops if that is unset), asks you for an admin password, builds the Docker image locally, streams it over ssh, and starts the site. The server never needs access to your git repository or the memory to run a build. Your content lives in `/data` on the server — the same path Fly.io mounts and the same path inside the container; deploys replace the container and never touch that folder.
 
 After the first deploy, add one line to your **local** `.env` — this is your checkout's deployment identity, playing the role `fly.toml` plays for Fly.io. Everything else (container name, data path) is read from the server:
 
@@ -989,11 +1031,11 @@ Then `fly deploy`. That's it — the presence of the `BUCKET_NAME` secret enable
 
 ```sh
 fly secrets set \
-  BUCKET_NAME='my-site-backup' \
-  AWS_ENDPOINT_URL_S3='https://...' \
-  AWS_REGION='auto' \
-  AWS_ACCESS_KEY_ID='...' \
-  AWS_SECRET_ACCESS_KEY='...'
+	BUCKET_NAME='my-site-backup' \
+	AWS_ENDPOINT_URL_S3='https://...' \
+	AWS_REGION='auto' \
+	AWS_ACCESS_KEY_ID='...' \
+	AWS_SECRET_ACCESS_KEY='...'
 ```
 
 Use one bucket per site. The bucket is append-only: local asset cleanup is never mirrored to it, so unlike volume-local rollbacks, restores from the bucket are not bounded by `ASSET_GRACE_PERIOD_DAYS` — every asset ever uploaded is still there. Replication runs as a supervised sidecar: if it ever fails, your site stays up and the logs say so loudly.
@@ -1149,13 +1191,13 @@ pnpm migration:create reconcile-heading --after 20261009T120000000Z_editable_sit
 
 A migration that must run before another is placed right after the one preceding that. This works because migrations that arrive together are all pending when a site upgrades. One dated before a migration a site already ran still runs, but later, and the log warns about it.
 
-Editable's own migrations use the `editable` source name; `custom` migrations belong to your project. The timestamp-first filenames keep both sources in one chronological list without a central registry or sequence-number conflicts. Because order across versions follows timestamps rather than when a migration arrived, prefer tolerant migrations, "create if missing" rather than "create", which safely do nothing when their source shape is absent.
+Editable's own migrations use the `editable` namespace; `custom` migrations belong to your project. The timestamp-first filenames keep both namespaces in one chronological list without a central registry or sequence-number conflicts. Because order across versions follows timestamps rather than when a migration arrived, prefer tolerant migrations, "create if missing" rather than "create", which safely do nothing when their source shape is absent.
 
 ## Translations (experimental)
 
 Publish your website in multiple languages.
 
-`LANGUAGES` names your site's language as a BCP 47 tag, such as `de`, which its pages declare to browsers, screen readers, and search engines. Every site with a backend sets it. To translate, list several tags in `.env` or your deployment environment, the original language first; each tag is a separate content variant:
+`LANGUAGES` names your site's language as a BCP 47 tag, such as `de`, which its pages declare to browsers, screen readers, and search engines. Every site sets it. To translate, list several tags in `.env` or your deployment environment, the original language first; each tag is a separate content variant:
 
 ```dotenv
 LANGUAGES="en,de"
@@ -1212,7 +1254,7 @@ Documents travel as EDF, an XML form of the stored document. Each node is an ele
 <page id="about" banner="banner_1" nav="nav_1" footer="footer_1">
 	<title>About us</title>
 	<body>
-		<section id="s1">
+		<section id="s1" colorset="colorset-1">
 			<prose id="intro" layout="wide-left">
 				<body>
 					<heading_1 id="h1">Who we are</heading_1>
@@ -1257,7 +1299,7 @@ export const MARKDOWN_SOURCES = [
 - `pathname` — absolute single-segment URL the page is served at (nested paths are not supported yet)
 - `toc` (optional) — generate a table of contents from the file's headings
 
-With `MARKDOWN_SOURCES = []` the feature is inert. A configured pathname wins over a database page with the same slug, and is reserved: a page you create called "Manual" gets the slug `manual-2` when `/manual` is a markdown page, and typing `manual` into the Page URL dialog is rejected. Configuration errors — unknown fields, duplicate pathnames, missing content — fail the dev server or production build immediately.
+By default, `MARKDOWN_SOURCES` is empty and the feature is inert. A configured pathname wins over a database page with the same slug, and is reserved: a page you create called "Manual" gets the slug `manual-2` when `/manual` is a markdown page, and typing `manual` into the Page URL dialog is rejected. Configuration errors — unknown fields, duplicate pathnames, missing content — fail the dev server or production build immediately.
 
 Mapping a pathname that an existing page already occupies is the one case the reservation cannot prevent. That page becomes _shadowed_: the markdown page serves the URL, the page keeps its slug and reappears the moment the markdown entry is removed. Shadowed pages are listed in a startup warning and carry a `URL TAKEN` badge in the page browser, where you can give them a different Page URL.
 
@@ -1289,7 +1331,7 @@ The converter accepts the subset of CommonMark that maps onto the built-in conte
 - paragraphs and headings 1–4, mapped directly to Editable's Heading 1–4 (Markdown headings 5 and 6 are rejected)
 - `**strong**`, `*emphasis*`, `` `inline code` ``, and `[links](/page)` — but not nested inside one another (marks are mutually exclusive in the content model, so e.g. bold text inside a link is rejected)
 - unordered lists (rendered with square markers) and ordered lists (rendered numbered); nested lists and multi-paragraph items are rejected
-- fenced and indented code blocks (no syntax highlighting)
+- fenced and indented code blocks, highlighted when the fence names a supported language
 - HTML comments (skipped — they render as nothing, same as everywhere else)
 - link targets: `http(s):`, `mailto:`, site-absolute paths, and `#fragments`; other protocols and links to `.md` files are rejected
 

@@ -2,9 +2,13 @@
 	import type { Nodes } from '#app/document_schema.js';
 	import { get_svedit_context } from '#app/svedit_context.js';
 	import { Node, NodeArrayProperty } from 'svedit';
+	import type { DocumentPath, NodeArrayAttachmentContext } from 'svedit';
 
 	const svedit = get_svedit_context();
-	let { path, mark: section = null } = $props();
+	let {
+		path,
+		mark: section = null
+	}: { path: DocumentPath; mark?: NodeArrayAttachmentContext | null } = $props();
 	let node: Nodes['descriptive_listing'] = $derived(svedit.session.get(path));
 	let listing_layout = $derived(node.layout || 'narrow-left');
 	let padding_top_generous = $derived(!section || section.is_start);
@@ -20,7 +24,7 @@
 					padding_bottom_generous ? 'pb-block-generous' : 'pb-block-compact'
 				]}
 			>
-				<div class="max-w-4xl bg-(--background) px-5 text-(--foreground) sm:px-7">
+				<div class="max-w-4xl px-5 text-(--foreground) sm:px-7">
 					<NodeArrayProperty class="flex flex-col" path={[...path, 'items']} />
 				</div>
 			</div>
@@ -37,7 +41,7 @@
 					padding_bottom_generous ? 'pb-block-generous' : 'pb-block-compact'
 				]}
 			>
-				<div class="mx-auto max-w-4xl bg-(--background) px-5 text-(--foreground) sm:px-7">
+				<div class="mx-auto max-w-4xl px-5 text-(--foreground) sm:px-7">
 					<NodeArrayProperty class="flex flex-col" path={[...path, 'items']} />
 				</div>
 			</div>
@@ -54,7 +58,7 @@
 					padding_bottom_generous ? 'pb-block-generous' : 'pb-block-compact'
 				]}
 			>
-				<div class="ml-auto max-w-4xl bg-(--background) px-5 text-(--foreground) sm:px-7">
+				<div class="ml-auto max-w-4xl px-5 text-(--foreground) sm:px-7">
 					<NodeArrayProperty class="flex flex-col" path={[...path, 'items']} />
 				</div>
 			</div>
@@ -72,7 +76,7 @@
 					padding_bottom_generous ? 'pb-block-generous' : 'pb-block-compact'
 				]}
 			>
-				<div class="bg-(--background) text-(--foreground)">
+				<div class="text-(--foreground)">
 					<NodeArrayProperty class="flex flex-col" path={[...path, 'items']} />
 				</div>
 			</div>
@@ -90,7 +94,7 @@
 					padding_bottom_generous ? 'pb-block-generous' : 'pb-block-compact'
 				]}
 			>
-				<div class="bg-(--background) text-(--foreground)">
+				<div class="text-(--foreground)">
 					<NodeArrayProperty
 						class="grid grid-cols-1 gap-x-10 gap-y-0 lg:grid-cols-2 lg:gap-x-14 lg:[--row:1]"
 						path={[...path, 'items']}

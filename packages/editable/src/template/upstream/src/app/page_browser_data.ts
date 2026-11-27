@@ -1,9 +1,11 @@
 import type { DocumentNode } from 'svedit';
 import { backend } from '#app/services.js';
 import { get_home_page_id_from_db, shared_document_types } from '#app/server_documents.js';
-import { is_reserved_language_slug } from '#app/languages.js';
+import { is_reserved_language_slug, language_href } from '#app/languages.js';
+import { language_alternates } from '#app/seo.js';
+import { latest_modified, type SitemapEntry } from '#lib/server/sitemap.js';
 import { site } from '#app/server_site.js';
-import { is_reserved_markdown_slug } from '#app/markdown/registry.js';
+import { is_reserved_markdown_slug, get_markdown_page_pathnames } from '#app/markdown/registry.js';
 import { extract_page_metadata } from '#app/page_metadata.js';
 import type { PreviewMediaNode } from '#app/page_metadata.js';
 import { build_page_forest } from '#app/page_tree.js';
@@ -28,19 +30,7 @@ export type PageSummary = {
 	updated_at: string | null;
 };
 
-export type PageTreeNode = {
-	document_id: string;
-	title: string;
-	description: string | null;
-	preview_media_node: PreviewMediaNode | null;
-	page_href: string;
-	slug: string;
-	shadowed_by_markdown: boolean;
-	shadowed_by_language: boolean;
-	created_at: string | null;
-	updated_at: string | null;
-	children: PageTreeNode[];
-};
+export type PageTreeNode = PageSummary & { children: PageTreeNode[] };
 
 async function list_page_documents(): Promise<PageDocumentRecord[]> {
 	return (await backend.list_documents('page')).map((record) => ({
@@ -70,8 +60,8 @@ function summarize_page_document(
 		shadowed_by_language: active_slug
 			? is_reserved_language_slug(active_slug, site.languages)
 			: false,
-		created_at: page_doc.created_at ?? null,
-		updated_at: page_doc.updated_at ?? null
+		created_at: page_doc.created_at,
+		updated_at: page_doc.updated_at
 	};
 }
 
@@ -111,6 +101,8 @@ export async function build_page_browser_data(
 		])
 	);
 	// The home page also lists what the shared documents link to: banner and nav before its body, footer after.
+	// Its body links are teasers, so a page they share with another page goes under that page.
+	const weak_refs_by_root_id = new Map<string, Set<string>>();
 	const home_page_doc = home_page_id ? page_docs_by_id.get(home_page_id) : undefined;
 	if (home_page_doc) {
 		const [banner_refs, nav_refs, footer_refs] = shared_document_types.map((type) => {
@@ -124,6 +116,11 @@ export async function build_page_browser_data(
 			...home_body_refs,
 			...footer_refs
 		]);
+		const shared_refs = new Set([...banner_refs, ...nav_refs, ...footer_refs]);
+		weak_refs_by_root_id.set(
+			home_page_doc.document_id,
+			new Set(home_body_refs.filter((id) => !shared_refs.has(id)))
+		);
 	}
 	const referenced_page_ids = new Set([...refs_by_page_id.values()].flat());
 	const non_home_roots = summaries
@@ -139,8 +136,51 @@ export async function build_page_browser_data(
 		});
 	const root_ids = home_only ? [] : non_home_roots.map((summary) => summary.document_id);
 	if (home_page_id && summaries_by_id.has(home_page_id)) root_ids.unshift(home_page_id);
-	const page_forest = build_page_forest(root_ids, summaries_by_id, refs_by_page_id);
+	const page_forest = build_page_forest(
+		root_ids,
+		summaries_by_id,
+		refs_by_page_id,
+		weak_refs_by_root_id
+	);
 	const home_root = page_forest.find((node) => node.document_id === home_page_id);
 	if (home_root) home_root.title = 'Home';
 	return { home_page_id, current_document_id, page_forest };
+}
+
+/** Return public URLs and saved timestamps for pages reachable from Home. */
+export async function get_sitemap_entries() {
+	const { languages } = site;
+	const { page_forest } = await build_page_browser_data('/', true);
+	// A page's own edits count; shared banner, nav, and footer edits would touch every page.
+	const modified_by_id = new Map(
+		(await backend.list_documents()).map((record) => [
+			record.document_id,
+			record.updated_at ?? record.created_at ?? null
+		])
+	);
+	const translations = await backend.list_translations();
+	const modified_by_language = new Map(
+		translations.map((row) => [JSON.stringify([row.document_id, row.language]), row.updated_at])
+	);
+	const entries: SitemapEntry[] = [];
+	const queue = [...page_forest];
+	for (const page of queue) {
+		queue.push(...page.children);
+		if (page.shadowed_by_markdown || page.shadowed_by_language) continue;
+		const alternates = language_alternates(page.page_href, languages);
+		for (const language of languages.length ? languages : ['']) {
+			entries.push({
+				path: language ? language_href(page.page_href, language, languages) : page.page_href,
+				lastmod: latest_modified([
+					modified_by_id.get(page.document_id),
+					modified_by_language.get(JSON.stringify([page.document_id, language]))
+				]),
+				alternates
+			});
+		}
+	}
+	for (const path of get_markdown_page_pathnames()) {
+		if (!is_reserved_language_slug(path.slice(1), languages)) entries.push({ path, lastmod: null });
+	}
+	return entries;
 }

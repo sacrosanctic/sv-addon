@@ -9,6 +9,7 @@
 	import EditLink from './EditLink.svelte';
 	import EditMedia from './EditMedia.svelte';
 	import LinkPreview from './LinkPreview.svelte';
+	import CodeBlockControls from './CodeBlockControls.svelte';
 	import Drawer from './Drawer.svelte';
 	import PageUrlDialog from './PageUrlDialog.svelte';
 	import PageDeleteDialog from './PageDeleteDialog.svelte';
@@ -134,10 +135,19 @@
 
 	let link_preview = $derived(get_link_preview());
 
+	// The caret in a code block, or the block selected, shows its controls.
+	let code_block = $derived(
+		app.allow_structural_changes && svedit.session.selected_node?.type === 'code_block'
+			? svedit.session.selected_node
+			: null
+	);
+
 	function get_link_anchor_path(node, path) {
 		// These node wrappers are wider than their visible media frames, so their
 		// link UI anchors to the media property instead.
-		return ['supporting_media', 'feature'].includes(node.type) ? [...path, 'media'] : path;
+		return ['supporting_media', 'feature', 'double_feature_item'].includes(node.type)
+			? [...path, 'media']
+			: path;
 	}
 
 	function get_link_preview() {
@@ -210,6 +220,10 @@
 		<LinkPreview node={link_preview.node} path={link_preview.path} />
 	{/if}
 
+	{#if code_block && !is_dragging}
+		<CodeBlockControls node={code_block} />
+	{/if}
+
 	{#if svedit.session.commands?.toggle_link?.show_prompt}
 		<EditLink />
 	{:else if link_preview && svedit.session.commands?.edit_link?.show_prompt}
@@ -232,7 +246,7 @@
 		</Drawer>
 	{/if}
 
-	{#if app.has_backend && app.is_editor}
+	{#if app.is_editor}
 		{@const PagesDrawer = (await import('./PagesDrawer.svelte')).default}
 		<Drawer bind:open={page_browser.state.open} label="Pages">
 			<PagesDrawer />
@@ -260,7 +274,7 @@
 		left: anchor(left);
 		bottom: anchor(bottom);
 		right: anchor(right);
-		outline: 3px solid var(--editing, oklch(60% 0.22 283));
+		outline: 3px solid var(--editing, oklch(55.8% 0.185 282));
 		outline-offset: -3px;
 		pointer-events: none;
 		z-index: 30;

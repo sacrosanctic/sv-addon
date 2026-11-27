@@ -14,8 +14,9 @@ const { test, prepareServer, testCases } = setupTest(
 	{
 		kinds: [
 			{ type: 'default', options: { [addon.id]: {} } },
-			// one kind exercises the deploy option; the default kind checks none
+			// kinds exercising the deploy option; the default kind checks none
 			{ type: 'deploy-fly', options: { [addon.id]: { deploy: 'fly' } } },
+			{ type: 'deploy-vercel', options: { [addon.id]: { deploy: 'vercel' } } },
 		],
 		filter: (testCase) => testCase.variant.includes('kit'),
 		browser,
@@ -44,24 +45,46 @@ test.concurrent.for(testCases)(
 		const vite_configs = fs.readdirSync(cwd).filter((name) => /^vite\.config\./.test(name))
 		expect(vite_configs).toHaveLength(1)
 
-		// dependencies, the node engine and the import map were added
-		const pkg = JSON.parse(fs.readFileSync(path.resolve(cwd, 'package.json'), 'utf8'))
-		expect(pkg.dependencies.svedit).toBe('^0.15.1')
-		expect(pkg.devDependencies['@sveltejs/kit']).toBe('^3.0.0')
-		expect(pkg.engines.node).toBe('>=24')
+		// the base scaffold's static robots.txt must not shadow upstream's route
+		expect(fs.existsSync(path.resolve(cwd, 'static/robots.txt'))).toBe(false)
+
+		// the data scripts arrive executable (the exec bit is not reported on Windows)
+		if (process.platform !== 'win32') {
+			expect(fs.statSync(path.resolve(cwd, 'scripts/data.sh')).mode & 0o111).not.toBe(0)
+		}
+
+		// dependencies, scripts, the node engine and the import map were merged
+		// into the project's own package.json
+		const read = (file) => fs.readFileSync(path.resolve(cwd, file), 'utf8')
+		const pkg = JSON.parse(read('package.json'))
+		expect(pkg.dependencies.svedit).toBe('^0.15.2')
+		expect(pkg.devDependencies['@sveltejs/kit']).toBe('^3.2.0')
+		expect(pkg.scripts['data:pull']).toBe('./scripts/data.sh pull')
+		expect(pkg.imports['#lib/*']).toBe('./src/lib/*')
 		expect(pkg.imports['#app/*']).toBe('./src/app/*')
+		expect(pkg.engines.node).toBe('>=24')
+		expect(pkg.devEngines.runtime.version).toBe('^26.13.1')
+
+		// the addon leaves .env to the user — upstream's example ships instead
+		expect(fs.existsSync(path.resolve(cwd, '.env'))).toBe(false)
+		expect(read('.env.example')).toContain('ADMIN_PASSWORD')
+
+		// the project's gitignore learned about the data directory
+		expect(read('.gitignore')).toContain('data/*')
 
 		// upstream's manual, license and agent guidance ship with every site
 		expect(fs.existsSync(path.resolve(cwd, 'README.md'))).toBe(true)
 		expect(fs.existsSync(path.resolve(cwd, 'LICENSE.md'))).toBe(true)
-		expect(fs.existsSync(path.resolve(cwd, 'AGENTS.md'))).toBe(true)
+		expect(read('AGENTS.md')).toContain('Repository-specific guidance for coding agents')
 
-		// deploy files only appear for the matching deploy option
-		const fly = testCase.kind.options[addon.id].deploy === 'fly'
-		expect(fs.existsSync(path.resolve(cwd, 'fly.toml'))).toBe(fly)
-		expect(fs.existsSync(path.resolve(cwd, 'Dockerfile'))).toBe(fly)
-		expect(fs.existsSync(path.resolve(cwd, 'vercel.json'))).toBe(false)
-		expect(pkg.scripts['vps:deploy']).toBeUndefined()
+		// deploy files only appear for the matching deploy option (fly is the default)
+		const deploy = testCase.kind.options[addon.id].deploy ?? 'fly'
+		expect(fs.existsSync(path.resolve(cwd, 'fly.toml'))).toBe(deploy === 'fly')
+		expect(fs.existsSync(path.resolve(cwd, 'Dockerfile'))).toBe(
+			deploy === 'fly' || deploy === 'vps',
+		)
+		expect(fs.existsSync(path.resolve(cwd, 'vercel.json'))).toBe(deploy === 'vercel')
+		expect(pkg.scripts['vps:deploy']).toBe(deploy === 'vps' ? './scripts/vps-deploy.sh' : undefined)
 
 		// For browser testing
 		if (browser) {

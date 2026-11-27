@@ -3,10 +3,14 @@
 	import { get_svedit_context } from '#app/svedit_context.js';
 	import { media_link_label } from '#app/media_link_label.js';
 	import { Node } from 'svedit';
+	import type { DocumentPath, NodeArrayAttachmentContext } from 'svedit';
 	import MediaProperty from './MediaProperty.svelte';
 
 	const svedit = get_svedit_context();
-	let { path, mark: section = null } = $props();
+	let {
+		path,
+		mark: section = null
+	}: { path: DocumentPath; mark?: NodeArrayAttachmentContext | null } = $props();
 	let node: Nodes['figure'] = $derived(svedit.session.get(path));
 	let media_node = $derived(svedit.session.get([...path, 'media']));
 	let render_as_link = $derived(!svedit.editable && node.href);
@@ -19,14 +23,13 @@
 	);
 </script>
 
-{#snippet media_frame(border_radius = true)}
+{#snippet media_frame(rounded = 'rounded-(--image-border-radius)')}
 	<svelte:element
 		this={render_as_link ? 'a' : 'div'}
 		href={render_as_link ? node.href : undefined}
 		target={render_as_link && node.target !== '_self' ? node.target : undefined}
 		aria-label={render_as_link ? link_label : undefined}
-		class="block overflow-hidden outline-2 outline-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing)"
-		style:border-radius={border_radius ? 'var(--image-border-radius)' : undefined}
+		class="block overflow-hidden outline-2 outline-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) {rounded}"
 		style:aspect-ratio={media_aspect_ratio}
 	>
 		<MediaProperty path={[...path, 'media']} />
@@ -37,12 +40,13 @@
 	<div class="mx-auto max-w-7xl">
 		<div
 			class={[
-				`figure px-5 sm:px-7`,
+				// No gutter or corner radius on phones, so the media runs edge to edge.
+				`sm:px-7`,
 				padding_top_generous ? 'pt-block-generous' : 'pt-block-compact',
 				padding_bottom_generous ? 'pb-block-generous' : 'pb-block-compact'
 			]}
 		>
-			{@render media_frame()}
+			{@render media_frame('sm:rounded-(--image-border-radius)')}
 		</div>
 	</div>
 {/snippet}
@@ -51,7 +55,6 @@
 	<div class="mx-auto max-w-7xl">
 		<div
 			class={[
-				'figure',
 				padding_top_generous ? 'pt-block-generous' : 'pt-block-compact',
 				padding_bottom_generous ? 'pb-block-generous' : 'pb-block-compact'
 			]}
@@ -67,7 +70,6 @@
 	<div class="mx-auto max-w-7xl">
 		<div
 			class={[
-				'figure',
 				padding_top_generous ? 'pt-block-generous' : 'pt-block-compact',
 				padding_bottom_generous ? 'pb-block-generous' : 'pb-block-compact'
 			]}
@@ -83,7 +85,6 @@
 	<div class="mx-auto max-w-7xl">
 		<div
 			class={[
-				'figure',
 				padding_top_generous ? 'pt-block-generous' : 'pt-block-compact',
 				padding_bottom_generous ? 'pb-block-generous' : 'pb-block-compact'
 			]}
@@ -97,16 +98,17 @@
 
 {#snippet flush()}
 	<div class="mx-auto max-w-7xl">
-		<div class="figure px-5 py-0 sm:px-7">
-			{@render media_frame()}
+		<!-- Edge to edge on phones, like the wide layout. -->
+		<div class="sm:px-7">
+			{@render media_frame('sm:rounded-(--image-border-radius)')}
 		</div>
 	</div>
 {/snippet}
 
 {#snippet full_bleed()}
 	<div class="w-full">
-		<div class="figure">
-			{@render media_frame(false)}
+		<div>
+			{@render media_frame('')}
 		</div>
 	</div>
 {/snippet}

@@ -4,16 +4,25 @@ import { fill_document_defaults, type Document } from 'svedit';
 import { document_schema } from './document_schema.js';
 import {
 	default_page_document,
-	default_site_document,
 	default_banner_document,
 	default_nav_document,
 	default_footer_document
 } from './default_site.js';
 
+// The home page with the banner, nav, and footer stitched in, as pages reach the editor.
+const default_site_document = {
+	document_id: default_page_document.document_id,
+	nodes: {
+		...default_page_document.nodes,
+		...default_banner_document.nodes,
+		...default_nav_document.nodes,
+		...default_footer_document.nodes
+	}
+};
+
 vi.mock('$app/env/private', () => ({
 	LANGUAGES: 'en,de',
 	ORIGIN: 'https://example.com',
-	VERCEL: undefined,
 	ADMIN_PASSWORD: 'test',
 	NODE_ENV: 'test'
 }));
@@ -44,13 +53,8 @@ vi.mock('./services.js', async () => {
 import * as services from './services.js';
 const { sqlite, backend } = services as unknown as typeof services & { sqlite: DatabaseSync };
 import { default_site } from './server_site.js';
-import {
-	update_page_slug,
-	delete_page,
-	save_page,
-	get_page_browser_data,
-	get_sitemap_entries
-} from './api.remote.js';
+import { update_page_slug, delete_page, save_page, get_page_browser_data } from './api.remote.js';
+import { get_sitemap_entries } from './page_browser_data.js';
 import { warn_about_language_slug_collisions } from './server_language_slugs.js';
 import { document_refs_of, slug_targets } from './server_documents.js';
 import { apply_migrations } from './migrations.js';
@@ -60,6 +64,11 @@ import * as markdown_registry from './markdown/registry.js';
 const { languages } = default_site;
 
 it('publishes localized sitemap URLs with translation dates while excluding hidden pages and redirects', async () => {
+	// A Markdown page at /manual shadows the database page with that slug.
+	vi.spyOn(markdown_registry, 'get_markdown_page_pathnames').mockReturnValue(['/manual']);
+	vi.spyOn(markdown_registry, 'is_reserved_markdown_slug').mockImplementation(
+		(slug) => slug === 'manual'
+	);
 	const insert_doc = sqlite.prepare(
 		'INSERT INTO documents (document_id, type, data, updated_at) VALUES (?, ?, ?, ?)'
 	);
@@ -122,11 +131,12 @@ it('publishes localized sitemap URLs with translation dates while excluding hidd
 		'/de/about',
 		'/manual'
 	]);
+	// Only the page's own edits count, not those to the nav it shares with every page.
 	expect(entries.find((entry) => entry.path === '/about')?.lastmod).toBe(
-		'2026-10-02T00:00:00.000Z'
+		'2026-10-01T00:00:00.000Z'
 	);
 	expect(entries.find((entry) => entry.path === '/de/about')?.lastmod).toBe(
-		'2026-10-04T00:00:00.000Z'
+		'2026-10-03T00:00:00.000Z'
 	);
 	expect(entries.find((entry) => entry.path === '/about')?.alternates).toEqual(
 		entries.find((entry) => entry.path === '/de/about')?.alternates
@@ -136,7 +146,7 @@ it('publishes localized sitemap URLs with translation dates while excluding hidd
 	expect(disabled.some((entry) => entry.path === '/de/about')).toBe(false);
 	expect(disabled.find((entry) => entry.path === '/about')).toMatchObject({
 		alternates: [],
-		lastmod: '2026-10-02T00:00:00.000Z'
+		lastmod: '2026-10-01T00:00:00.000Z'
 	});
 });
 

@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Repository-specific guidance for coding agents working on Svedit.
+Repository-specific guidance for coding agents working on Editable.
 
-`README.md` is the user-facing manual and source of truth for setup, customization, and usage patterns. `INTEGRATION.md` covers running Editable inside larger systems: backends, hosting several sites, and custom sign-in. Consult only the relevant sections when working on those areas; keep agent-specific guidance here.
+`README.md` is the user-facing manual and source of truth for setup, customization, and usage patterns. `INTEGRATION.md` covers running Editable inside larger systems: backends, hosting several sites, custom sign-in, and pages of your own. Consult only the relevant sections when working on those areas; keep agent-specific guidance here.
 
-`README.md` is also served as the manual at `/manual`, for people building sites. Never link to `.md` files from it, and leave out what `INTEGRATION.md` covers, such as backends, custom sign-in, and hosting several sites; a test converts every configured Markdown page and fails on links it cannot render.
+`README.md` is also served as the manual at `editable.website/manual`, for people building sites. Editable itself configures no Markdown pages. Never link to `.md` files from the README, and leave out what `INTEGRATION.md` covers, such as backends, custom sign-in, and hosting several sites; a test converts it and fails on links it cannot render.
 
 ## Principles
 
@@ -18,20 +18,19 @@ Editable is minimalistic by design: less, but better.
 
 ## Important constraints
 
-- For code running from `/` in no-backend/Vercel mode, do not add top-level imports of backend-only modules such as `#app/api.remote.js` or anything that imports a backend from `#lib/server/backends/`.
-- In home-route server files, import backend-only code lazily inside the `has_backend` guard so static deployments do not evaluate database code at module load time.
 - Files using Svelte runes (`$state`, `$derived`, `$effect`, etc.) must use the `.svelte.js` or `.svelte.ts` extension.
-- Use sentence case for documentation headings and comments; capitalize `Svedit` as a proper noun.
+- Use sentence case for documentation headings and comments. Names keep their capitals everywhere, including mid-heading: Editable, Svedit, and titles of works such as The Editable Manual. Generic references stay lowercase, even when they point at a named thing: "see the manual", "buy a license".
 - Read the site's origin, base path, and languages through `site` from `#app/server_site.js` on the server and `#app/client_site.js` in the browser, never from `ORIGIN` or `LANGUAGES` directly: a host serving several sites sets them per request. Documents reach the browser with internal links already under the base, so components render `node.href` as is. Links the browser makes up itself, such as asset URLs and navigation targets, go through `resolve_href(href, site)` from `#app/document_links.js`; absolute URLs use `absolute_page_url(path, site)`. Stored links never include the base.
-- Use `backend` and the asset helpers from `#app/services.js` only inside functions: they go to the current request's site backend. Every backend implements the asynchronous `Backend` interface in `src/lib/server/backend.ts`; the built-in SQLite backend lives in `src/lib/server/backends/`. Each backend function is atomic, so writes that belong together go into one call, such as `save_documents`; there are no transactions. Await every backend call. SQL exists only in the SQLite backend (`src/lib/server/backends/sqlite_backend.ts`) and in migrations. Migrations live in a folder per backend, such as `src/app/migrations/sqlite`, and each backend runs its folder as one chain, in id order and as one transaction. A migration changes documents with the content helpers and everything else with the backend's storage, spread next to them, such as `db`; create one with `pnpm migration:create <name>`. Editable computes what it stores: the asset references a document uses are rebuilt into the `asset_refs` collection on every write, and link references into `document_refs`.
+- Use `backend` and the asset helpers from `#app/services.js` only inside functions: they go to the current request's site backend. Every backend implements the asynchronous `Backend` interface in `src/lib/server/backend.ts`; the built-in SQLite backend lives in `src/lib/server/backends/`. Each backend function is atomic, so writes that belong together go into one call, such as `save_documents`; there are no transactions. Await every backend call. In app code, SQL exists only in the SQLite backend (`src/lib/server/backends/sqlite_backend.ts`), in migrations, and in the database snapshot (`src/lib/server/db_snapshot.ts`); the `scripts/` work on the SQLite file directly. Migrations live in a folder per backend, such as `src/app/migrations/sqlite`, and each backend runs its folder as one chain, in id order and as one transaction. A migration changes documents with the content helpers and everything else with the backend's storage, spread next to them, such as `db`; create one with `pnpm migration:create <name>`. Editable computes what it stores: the asset references a document uses are rebuilt into the `asset_refs` collection on every write, and link references into `document_refs`.
 
 ## Code style
 
 - Use tabs for indentation throughout the project, including code snippets in documentation and design system examples. Preserve spaces only where the file format requires them.
 - Use `snake_case` for project-defined JavaScript and TypeScript identifiers. Keep web platform and Svelte APIs in their native `camelCase` form.
 - Prefer Tailwind classes and minimize custom CSS. For CSS custom properties, use Tailwind's arbitrary-value utilities, such as `text-(--editing)` and `border-(--editing)`, where applicable.
+- Stick with Tailwind's default theme values when one matches: use `leading-tight` rather than `leading-[1.25]`. Reach for an arbitrary value only when no default fits.
 
-- Prefix all project-defined CSS classes with `ew-`, including component, state, and custom utility classes. Standard Tailwind classes and classes required by third-party libraries retain their original names.
+- Prefix project-defined CSS classes with `ew-`, including component, state, and other custom utility classes such as `ew-bg-checkerboard`. Design-system utilities that extend Tailwind's scales are named like Tailwind utilities, without the prefix: typography such as `display-2` and `body-lg`, and block spacing such as `pt-block-compact`. Standard Tailwind classes and classes required by third-party libraries retain their original names.
 
 ## Commits
 
@@ -44,7 +43,7 @@ Editable is minimalistic by design: less, but better.
 
 ## Design system
 
-- Inline formatting styles (emphasis, strong, link, code, and highlight) are mutually exclusive. Never nest them or apply multiple styles to the same text.
+- Inline formatting styles (emphasis, strong, strikethrough, link, code, and highlight) are mutually exclusive. Never nest them or apply multiple styles to the same text.
 
 - Consult the [design system source](src/routes/design-system/+page.svelte) before styling UI. With the development server running, the user can open [the design system in a browser](http://localhost:5173/design-system) to inspect typography, spacing, buttons, and editor pills, and inspect the source for their recipes. Shared tokens and typography utilities live in `src/app.css`. Follow the UI verification rules above for agent browser use.
 - Keep the design system focused on reusable primitives, such as typography, spacing, colors, controls, and cards. Higher-level compositions and behavior belong in application code and components: for example, document the reusable Card primitive in the design system, while galleries and carousels compose it in application components.

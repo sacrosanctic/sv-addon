@@ -15,8 +15,7 @@ import {
 	BreakTextNodeCommand,
 	ToggleMarkCommand,
 	UndoCommand,
-	RedoCommand,
-	SelectParentCommand
+	RedoCommand
 } from 'svedit';
 import type {
 	DocumentNode,
@@ -31,6 +30,8 @@ import type { AppCommandContext } from './commands.svelte.js';
 import nanoid from './nanoid.js';
 import {
 	CycleLayoutCommand,
+	CycleColorsetCommand,
+	SelectParentCommand,
 	CycleNodeTypeCommand,
 	ToggleLinkCommand,
 	RemoveLinkCommand,
@@ -66,6 +67,7 @@ import Heading1 from './components/Heading1.svelte';
 import Heading2 from './components/Heading2.svelte';
 import Heading3 from './components/Heading3.svelte';
 import Heading4 from './components/Heading4.svelte';
+import Eyebrow from './components/Eyebrow.svelte';
 import List from './components/List.svelte';
 import ListItem from './components/ListItem.svelte';
 import Gallery from './components/Gallery.svelte';
@@ -76,6 +78,8 @@ import TitledGallery from './components/TitledGallery.svelte';
 import TitledGalleryItem from './components/TitledGalleryItem.svelte';
 import Listing from './components/Listing.svelte';
 import ListingItem from './components/ListingItem.svelte';
+import Tabs from './components/Tabs.svelte';
+import Tab from './components/Tab.svelte';
 import DescriptiveListing from './components/DescriptiveListing.svelte';
 import DescriptiveListingItem from './components/DescriptiveListingItem.svelte';
 import Accordion from './components/Accordion.svelte';
@@ -84,12 +88,16 @@ import Figure from './components/Figure.svelte';
 import CaptionedFigure from './components/CaptionedFigure.svelte';
 import SupportingMedia from './components/SupportingMedia.svelte';
 import Feature from './components/Feature.svelte';
+import DoubleFeature from './components/DoubleFeature.svelte';
+import DoubleFeatureItem from './components/DoubleFeatureItem.svelte';
 import Button from './components/Button.svelte';
 import ButtonGroup from './components/ButtonGroup.svelte';
+import MediaButton from './components/MediaButton.svelte';
 import Image from './components/Image.svelte';
 import Video from './components/Video.svelte';
 import Strong from './components/Strong.svelte';
 import Emphasis from './components/Emphasis.svelte';
+import Strikethrough from './components/Strikethrough.svelte';
 import Code from './components/Code.svelte';
 import Highlight from './components/Highlight.svelte';
 import Link from './components/Link.svelte';
@@ -142,6 +150,76 @@ function insert_text_node(
 		anchor_offset: 0,
 		focus_offset: 0
 	});
+}
+
+/** Nodes for a button group with a primary, a secondary, and a media button, rooted at 'new_button_group'. */
+function button_group_nodes() {
+	const label = { content: '', marks: [], annotations: [] };
+	return {
+		primary_button: {
+			id: 'primary_button',
+			type: 'button',
+			layout: 'primary',
+			href: '',
+			target: '_self',
+			label
+		},
+		secondary_button: {
+			id: 'secondary_button',
+			type: 'button',
+			layout: 'secondary',
+			href: '',
+			target: '_self',
+			label: { ...label }
+		},
+		media_button_media: { id: 'media_button_media', type: 'image', ...MEDIA_DEFAULTS },
+		media_button: {
+			id: 'media_button',
+			type: 'media_button',
+			layout: 'regular',
+			href: '',
+			target: '_self',
+			media: 'media_button_media'
+		},
+		new_button_group: {
+			id: 'new_button_group',
+			type: 'button_group',
+			layout: 'regular',
+			buttons: {
+				nodes: ['primary_button', 'secondary_button', 'media_button'],
+				marks: [],
+				annotations: []
+			}
+		}
+	};
+}
+
+/** Create a double feature item with an empty image, heading, and paragraph, and return its id. */
+function create_double_feature_item(tr: Transaction) {
+	const image = { id: nanoid(), type: 'image', ...MEDIA_DEFAULTS };
+	const heading = {
+		id: nanoid(),
+		type: 'heading_3',
+		content: { content: '', marks: [], annotations: [] }
+	};
+	const paragraph = {
+		id: nanoid(),
+		type: 'paragraph',
+		content: { content: '', marks: [], annotations: [] }
+	};
+	const item = {
+		id: nanoid(),
+		type: 'double_feature_item',
+		href: '',
+		target: '_self',
+		media: image.id,
+		body: { nodes: [heading.id, paragraph.id], marks: [], annotations: [] }
+	};
+	tr.create(image);
+	tr.create(heading);
+	tr.create(paragraph);
+	tr.create(item);
+	return item.id;
 }
 
 /**
@@ -218,6 +296,7 @@ export const document_config = {
 	mark_html_exporters: {
 		strong: (_node, content) => `<strong>${content}</strong>`,
 		emphasis: (_node, content) => `<em>${content}</em>`,
+		strikethrough: (_node, content) => `<s>${content}</s>`,
 		code: (_node, content) => `<code>${content}</code>`,
 		highlight: (_node, content) => `<mark>${content}</mark>`,
 		link: (node, content) => {
@@ -252,6 +331,7 @@ export const document_config = {
 		footer_link: FooterLink,
 		button: Button,
 		button_group: ButtonGroup,
+		media_button: MediaButton,
 		prose: Prose,
 		prose_grid: ProseGrid,
 		prose_grid_item: ProseGridItem,
@@ -265,6 +345,7 @@ export const document_config = {
 		heading_2: Heading2,
 		heading_3: Heading3,
 		heading_4: Heading4,
+		eyebrow: Eyebrow,
 		list: List,
 		list_item: ListItem,
 		image: Image,
@@ -273,6 +354,8 @@ export const document_config = {
 		captioned_figure: CaptionedFigure,
 		supporting_media: SupportingMedia,
 		feature: Feature,
+		double_feature: DoubleFeature,
+		double_feature_item: DoubleFeatureItem,
 		gallery: Gallery,
 		gallery_item: GalleryItem,
 		titled_gallery: TitledGallery,
@@ -281,12 +364,15 @@ export const document_config = {
 		descriptive_gallery_item: DescriptiveGalleryItem,
 		listing: Listing,
 		listing_item: ListingItem,
+		tabs: Tabs,
+		tab: Tab,
 		descriptive_listing: DescriptiveListing,
 		descriptive_listing_item: DescriptiveListingItem,
 		accordion: Accordion,
 		accordion_item: AccordionItem,
 		strong: Strong,
 		emphasis: Emphasis,
+		strikethrough: Strikethrough,
 		code: Code,
 		highlight: Highlight,
 		link: Link,
@@ -376,6 +462,7 @@ export const document_config = {
 		heading_2: (node, session) => `<h2>${export_text_html(node.content, session)}</h2>\n`,
 		heading_3: (node, session) => `<h3>${export_text_html(node.content, session)}</h3>\n`,
 		heading_4: (node, session) => `<h4>${export_text_html(node.content, session)}</h4>\n`,
+		eyebrow: (node, session) => `<p>${export_text_html(node.content, session)}</p>\n`,
 		code_block: (node) => `<pre>${escape_html(node.content.content)}</pre>\n`,
 		list: (node, session, html_exporters) => {
 			const tag = ['decimal', 'lower-alpha'].includes(node.layout) ? 'ol' : 'ul';
@@ -411,9 +498,11 @@ export const document_config = {
 			break_text_node: new BreakTextNodeCommand(structural_context),
 			toggle_strong: new ToggleMarkCommand('strong', context),
 			toggle_emphasis: new ToggleMarkCommand('emphasis', context),
+			toggle_strikethrough: new ToggleMarkCommand('strikethrough', context),
 			toggle_code: new ToggleMarkCommand('code', context),
 			toggle_highlight: new ToggleMarkCommand('highlight', context),
 			toggle_section: new ToggleMarkCommand('section', structural_context),
+			cycle_colorset: new CycleColorsetCommand(structural_context),
 			undo: new UndoCommand(context),
 			redo: new RedoCommand(context),
 			select_parent: new SelectParentCommand(context),
@@ -445,7 +534,9 @@ export const document_config = {
 			'alt+enter': [commands.edit_image],
 			'meta+b,ctrl+b': [commands.toggle_strong],
 			'meta+i,ctrl+i': [commands.toggle_emphasis],
+			'meta+shift+x,ctrl+shift+x': [commands.toggle_strikethrough],
 			'meta+shift+c,ctrl+shift+c': [commands.toggle_code],
+			'ctrl+shift+f': [commands.cycle_colorset],
 			'meta+u,ctrl+u': [commands.toggle_highlight],
 			'meta+shift+s,ctrl+shift+s': [commands.toggle_section],
 			'meta+d,ctrl+d': [commands.duplicate_nodes],
@@ -469,26 +560,26 @@ export const document_config = {
 	// intended behavior.
 	inserters: {
 		prose: function (tr) {
-			const new_heading = {
-				id: nanoid(),
-				type: 'heading_2',
-				content: { content: '', marks: [], annotations: [] }
-			};
-			tr.create(new_heading);
-			const new_paragraph = {
-				id: nanoid(),
-				type: 'paragraph',
-				content: { content: '', marks: [], annotations: [] }
-			};
-			tr.create(new_paragraph);
-			const new_prose = {
-				id: nanoid(),
-				type: 'prose',
-				layout: 'narrow-left',
-				body: { nodes: [new_heading.id, new_paragraph.id], marks: [], annotations: [] }
-			};
-			tr.create(new_prose);
-			tr.insert_nodes([new_prose.id]);
+			const new_prose_id = tr.build('new_prose', {
+				...button_group_nodes(),
+				heading: {
+					id: 'heading',
+					type: 'heading_2',
+					content: { content: '', marks: [], annotations: [] }
+				},
+				paragraph: {
+					id: 'paragraph',
+					type: 'paragraph',
+					content: { content: '', marks: [], annotations: [] }
+				},
+				new_prose: {
+					id: 'new_prose',
+					type: 'prose',
+					layout: 'narrow-left',
+					body: { nodes: ['heading', 'paragraph', 'new_button_group'], marks: [], annotations: [] }
+				}
+			});
+			tr.insert_nodes([new_prose_id]);
 		},
 		prose_grid_item: function (tr) {
 			const new_heading = {
@@ -598,11 +689,16 @@ export const document_config = {
 		heading_4: function (tr, content = { content: '', marks: [], annotations: [] }) {
 			insert_text_node(tr, 'heading_4', content, 'regular');
 		},
+		eyebrow: function (tr, content = { content: '', marks: [], annotations: [] }) {
+			insert_text_node(tr, 'eyebrow', content, 'muted');
+		},
 		code_block: function (tr, content = { content: '', marks: [], annotations: [] }) {
 			const new_code_block = {
 				id: nanoid(),
 				type: 'code_block',
-				layout: 'plain',
+				layout: 'narrow-left',
+				language: 'plain',
+				wrap_lines: false,
 				content: { ...content, marks: [], annotations: [] }
 			};
 			tr.create(new_code_block);
@@ -677,6 +773,17 @@ export const document_config = {
 
 			tr.insert_nodes([new_feature_id]);
 		},
+		double_feature: function (tr) {
+			const new_double_feature = {
+				id: nanoid(),
+				type: 'double_feature',
+				layout: 'plain',
+				start: create_double_feature_item(tr),
+				end: create_double_feature_item(tr)
+			};
+			tr.create(new_double_feature);
+			tr.insert_nodes([new_double_feature.id]);
+		},
 		figure: function (tr, _content = { content: '', marks: [], annotations: [] }, layout = 'wide') {
 			const new_figure_id = tr.build('new_figure', {
 				image_one: {
@@ -699,7 +806,7 @@ export const document_config = {
 		captioned_figure: function (
 			tr,
 			_content = { content: '', marks: [], annotations: [] },
-			_layout = 'default'
+			layout = 'caption-below'
 		) {
 			const new_captioned_figure_id = tr.build('new_captioned_figure', {
 				image_one: {
@@ -710,6 +817,7 @@ export const document_config = {
 				new_captioned_figure: {
 					id: 'new_captioned_figure',
 					type: 'captioned_figure',
+					layout,
 					href: '',
 					target: '_self',
 					media: 'image_one',
@@ -807,31 +915,31 @@ export const document_config = {
 			tr.insert_nodes([new_button_id]);
 			select_inserted_text_property(tr);
 		},
-		button_group: function (tr) {
-			const new_button_group_id = tr.build('new_button_group', {
-				primary_button: {
-					id: 'primary_button',
-					type: 'button',
-					layout: 'primary',
+		media_button: function (
+			tr,
+			_content = { content: '', marks: [], annotations: [] },
+			layout = 'regular'
+		) {
+			const new_media_button_id = tr.build('new_media_button', {
+				media_button_media: {
+					id: 'media_button_media',
+					type: 'image',
+					...MEDIA_DEFAULTS
+				},
+				new_media_button: {
+					id: 'new_media_button',
+					type: 'media_button',
+					layout,
 					href: '',
 					target: '_self',
-					label: { content: '', marks: [], annotations: [] }
-				},
-				secondary_button: {
-					id: 'secondary_button',
-					type: 'button',
-					layout: 'secondary',
-					href: '',
-					target: '_self',
-					label: { content: '', marks: [], annotations: [] }
-				},
-				new_button_group: {
-					id: 'new_button_group',
-					type: 'button_group',
-					buttons: { nodes: ['primary_button', 'secondary_button'], marks: [], annotations: [] }
+					media: 'media_button_media'
 				}
 			});
 
+			tr.insert_nodes([new_media_button_id]);
+		},
+		button_group: function (tr) {
+			const new_button_group_id = tr.build('new_button_group', button_group_nodes());
 			tr.insert_nodes([new_button_group_id]);
 		},
 		footer_link: function (
@@ -989,7 +1097,7 @@ export const document_config = {
 			const titled_gallery = {
 				id: nanoid(),
 				type: 'titled_gallery',
-				layout: 'cards',
+				layout: 'cards-3-columns',
 				items: { nodes: items, marks: [], annotations: [] }
 			};
 			tr.create(titled_gallery);
@@ -1048,7 +1156,7 @@ export const document_config = {
 			const descriptive_gallery = {
 				id: nanoid(),
 				type: 'descriptive_gallery',
-				layout: 'cards',
+				layout: 'cards-3-columns',
 				items: { nodes: items, marks: [], annotations: [] }
 			};
 			tr.create(descriptive_gallery);
@@ -1124,6 +1232,42 @@ export const document_config = {
 				anchor_offset: tr.selection.focus_offset,
 				focus_offset: tr.selection.focus_offset
 			});
+		},
+
+		tabs: function (tr) {
+			const items = [];
+			for (let i = 0; i < 3; i++) {
+				const tab = {
+					id: nanoid(),
+					type: 'tab',
+					href: '',
+					target: '_self',
+					label: { content: '', marks: [], annotations: [] }
+				};
+				tr.create(tab);
+				items.push(tab.id);
+			}
+
+			const tabs = {
+				id: nanoid(),
+				type: 'tabs',
+				items: { nodes: items, marks: [], annotations: [] }
+			};
+			tr.create(tabs);
+			tr.insert_nodes([tabs.id]);
+		},
+
+		tab: function (tr) {
+			const tab = {
+				id: nanoid(),
+				type: 'tab',
+				href: '',
+				target: '_self',
+				label: { content: '', marks: [], annotations: [] }
+			};
+			tr.create(tab);
+			tr.insert_nodes([tab.id]);
+			select_inserted_text_property(tr);
 		},
 
 		descriptive_listing: function (tr) {

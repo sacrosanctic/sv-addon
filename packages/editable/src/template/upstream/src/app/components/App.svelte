@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { log_out, save_page, save_page_translation } from '#app/api.remote.js';
 	import { setContext, untrack, type Snippet } from 'svelte';
 	import { dev } from '$app/env';
 	import { DEMO_MODE } from '$app/env/public';
@@ -26,12 +27,9 @@
 		set_page_delete_dialog
 	} from '#app/page_delete_dialog_context.svelte.js';
 
-	import { default_site_document } from '#app/default_site.js';
-
 	let {
 		document: doc,
 		slug = null,
-		has_backend = false,
 		is_new = false,
 		user = null,
 		is_editor = false,
@@ -45,9 +43,8 @@
 		canonical_path = null,
 		children
 	}: {
-		document?: any;
+		document: any;
 		slug?: string | null;
-		has_backend?: boolean;
 		is_new?: boolean;
 		/** Whoever is signed in, or null. */
 		user?: Record<string, unknown> | null;
@@ -64,12 +61,7 @@
 		children?: Snippet;
 	} = $props();
 
-	// Backend availability and document editability are independent: read-only
-	// documents (e.g. markdown pages) arrive with can_edit false but must still
-	// render their own content, even without a backend.
-	let initial_doc = $derived(doc ?? default_site_document);
-
-	let initial_doc_json = $derived(JSON.stringify(initial_doc));
+	let initial_doc_json = $derived(JSON.stringify(doc));
 
 	let app_el = $state<HTMLElement>();
 	let svedit_ref = $state<{ focus_canvas: () => void }>();
@@ -117,13 +109,13 @@
 	}
 
 	beforeNavigate((navigation) => {
-		if (navigation.shallow) return;
-		if (!languages.length || switching_language) return;
 		if (
 			save_progress_visible ||
 			(editable &&
-				JSON.stringify(session.to_json()) !== initial_doc_json &&
-				!confirm('Discard your unsaved changes?'))
+				session.can_undo &&
+				session.doc !== saved_doc &&
+				// On unload, cancel() shows the browser's own prompt; confirm() is blocked there.
+				(navigation.type === 'leave' || !confirm('Discard your unsaved changes?')))
 		)
 			navigation.cancel();
 	});
@@ -227,9 +219,6 @@
 		get page_content() {
 			return can_edit ? undefined : children;
 		},
-		get has_backend() {
-			return has_backend;
-		},
 		get can_edit() {
 			return can_edit;
 		},
@@ -260,7 +249,6 @@
 		set auth_dialog_open(value) {
 			auth_dialog_open = value;
 		},
-		close_auth_dialog,
 		edit_for_fun,
 		handle_auth_success
 	};
@@ -290,6 +278,8 @@
 
 	$effect(() => {
 		document.documentElement.style.scrollBehavior = editable ? 'auto' : 'smooth';
+		// Stops the trackpad swipe back while editing in Chromium and Firefox, not in Safari.
+		document.documentElement.style.overscrollBehaviorX = editable ? 'none' : '';
 	});
 
 	function focus_canvas() {
@@ -454,7 +444,7 @@
 				);
 			}
 
-			if (!has_backend || is_editor) {
+			if (is_editor) {
 				enter_edit_mode();
 				return;
 			}
@@ -471,6 +461,7 @@
 
 		async execute() {
 			session.selection = null;
+			this.context.editable = false;
 
 			if (is_new) {
 				await goto(resolve_href('/', site));
@@ -478,14 +469,12 @@
 			}
 
 			const saved_doc_json =
-				has_backend &&
 				!is_editor &&
 				edit_for_fun_saved_doc?.document_id === loaded_document_id &&
 				edit_for_fun_saved_doc.language === language
 					? edit_for_fun_saved_doc.doc_json
 					: initial_doc_json;
 			session = create_session(JSON.parse(saved_doc_json), app);
-			this.context.editable = false;
 		}
 	}
 
@@ -501,8 +490,8 @@
 			const doc_json = session.to_json();
 			if (dev) console.log('Saved', doc_json);
 
-			if (!has_backend || !is_editor_mode) {
-				if (has_backend && !is_editor) {
+			if (!is_editor_mode) {
+				if (!is_editor) {
 					edit_for_fun_saved_doc = {
 						document_id: loaded_document_id,
 						language,
@@ -510,18 +499,14 @@
 					};
 				}
 				session.selection = null;
+				saved_doc = session.doc;
 				this.context.editable = false;
 				return;
 			}
 
 			const save_start = Date.now();
 
-			const [api_module, asset_upload_module] = await Promise.all([
-				import('#app/api.remote.js'),
-				import('#app/asset_upload.js')
-			]);
-
-			const save_page: any = api_module.save_page;
+			const asset_upload_module = await import('#app/asset_upload.js');
 
 			const {
 				collect_blob_urls,
@@ -575,7 +560,7 @@
 					slug?: string;
 					created?: boolean;
 				} = translation_mode
-					? await api_module.save_page_translation({ ...doc_json, language, translation_revision })
+					? await save_page_translation({ ...doc_json, language, translation_revision })
 					: await save_page({
 							...doc_json,
 							create: is_new,
@@ -611,6 +596,7 @@
 				}
 
 				session.selection = null;
+				saved_doc = session.doc;
 
 				// When a new document has been created, return and redirect to the new url
 				if (result?.created && result.document_id && result.slug) {
@@ -624,7 +610,9 @@
 				}
 
 				this.context.editable = false;
+				saved_session = session;
 				await refreshAll();
+				saved_session = null;
 
 				// Display "saved" message only if saving took longer than 3 seconds
 				if (Date.now() - save_start > 3000) {
@@ -661,13 +649,12 @@
 
 	class LogoutCommand extends Command {
 		is_enabled() {
-			return has_backend && !!user && !editable;
+			return !!user && !editable;
 		}
 
 		async execute() {
 			try {
-				const api_module = await import('#app/api.remote.js');
-				await api_module.log_out();
+				await log_out();
 				editable = false;
 				page_browser.close?.();
 				await refreshAll();
@@ -697,7 +684,7 @@
 
 	class BrowsePagesCommand extends Command {
 		is_enabled() {
-			return has_backend && is_editor && !this.context.editable;
+			return is_editor && !this.context.editable;
 		}
 
 		execute() {
@@ -707,7 +694,7 @@
 
 	class NewPageCommand extends Command {
 		is_enabled() {
-			return has_backend && is_editor && !this.context.editable;
+			return is_editor && !this.context.editable;
 		}
 
 		execute() {
@@ -720,7 +707,7 @@
 
 	class DuplicatePageCommand extends Command {
 		is_enabled() {
-			return has_backend && is_editor && can_edit && !editable && !!duplicate_source;
+			return is_editor && can_edit && !editable && !!duplicate_source;
 		}
 
 		execute() {
@@ -732,7 +719,7 @@
 
 	class EditPageUrlCommand extends Command {
 		is_enabled() {
-			return has_backend && is_editor && can_edit && !editable && !is_home_page;
+			return is_editor && can_edit && !editable && !is_home_page;
 		}
 
 		execute() {
@@ -746,7 +733,7 @@
 
 	class PageMenuCommand extends Command {
 		is_enabled() {
-			return has_backend && !!user && !editable;
+			return !!user && !editable;
 		}
 
 		execute() {
@@ -806,14 +793,36 @@
 	});
 	key_mapper.push_scope(app_key_map);
 
+	// The session just saved, so the reload after a save keeps it, and with it the undo history.
+	let saved_session: AppSession | null = null;
 	let session = $derived.by(() => {
 		// Equal load data must not reset the editor; language changes still reset history.
 		language;
 		const doc_json = initial_doc_json;
 		// Session construction reads reactive internals. Only load data belongs in this dependency list.
-		return untrack(() => create_session(JSON.parse(doc_json), app));
+		return untrack(() => {
+			const kept = saved_session;
+			saved_session = null;
+			const loaded = create_session(JSON.parse(doc_json), app);
+			return kept && document_key(kept) === document_key(loaded) ? kept : loaded;
+		});
 	});
-	let loaded_document_id = $derived(initial_doc.document_id);
+
+	// Compares documents regardless of key order, which a stored and reloaded document need not keep.
+	function document_key(session: AppSession) {
+		return JSON.stringify(session.to_json(), (_key, value) =>
+			value && typeof value === 'object' && !Array.isArray(value)
+				? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+				: value
+		);
+	}
+
+	// The doc is immutable, so a new reference means an edit since loading or the last save.
+	let saved_doc = $derived.by(() => {
+		const current_session = session;
+		return untrack(() => current_session.doc);
+	});
+	let loaded_document_id = $derived(doc.document_id);
 
 	$effect(() => {
 		loaded_document_id;
@@ -843,18 +852,16 @@
 
 	<Svedit {session} bind:editable bind:this={svedit_ref} path={[session.doc.document_id]} />
 
-	{#if has_backend}
-		<SaveProgressModal
-			visible={save_progress_visible}
-			message={save_progress_message}
-			done={save_progress_done}
-			progress={save_progress_percent}
-		/>
-		<SaveConflictDialog
-			open={save_conflict_open}
-			onreload={reload_after_conflict}
-			onoverwrite={overwrite_after_conflict}
-			onclose={() => (save_conflict_open = false)}
-		/>
-	{/if}
+	<SaveProgressModal
+		visible={save_progress_visible}
+		message={save_progress_message}
+		done={save_progress_done}
+		progress={save_progress_percent}
+	/>
+	<SaveConflictDialog
+		open={save_conflict_open}
+		onreload={reload_after_conflict}
+		onoverwrite={overwrite_after_conflict}
+		onclose={() => (save_conflict_open = false)}
+	/>
 </div>

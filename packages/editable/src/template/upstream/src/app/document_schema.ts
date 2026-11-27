@@ -2,7 +2,7 @@
  * The application's document model: node types, properties, marks, and defaults.
  * Keep content-shape decisions here so the session and components share one schema.
  */
-import { code_layouts } from './code_languages.js';
+import { code_language_ids } from './code_languages.js';
 import { define_document_schema, type NodeMap } from 'svedit';
 
 /** Default values for media node properties (image and video). */
@@ -18,7 +18,7 @@ export const MEDIA_DEFAULTS = {
 	object_fit: 'contain'
 };
 
-const ALL_MARKS = ['strong', 'emphasis', 'code', 'highlight', 'link'];
+const ALL_MARKS = ['strong', 'emphasis', 'strikethrough', 'code', 'highlight', 'link'];
 const MINIMAL_MARKS = ['emphasis', 'highlight'];
 const NO_MARKS = [];
 const TEXT_NODE_TYPES = [
@@ -30,7 +30,8 @@ const TEXT_NODE_TYPES = [
 	'heading_1',
 	'heading_2',
 	'heading_3',
-	'heading_4'
+	'heading_4',
+	'eyebrow'
 ];
 const RICH_CONTENT_NODE_TYPES = [...TEXT_NODE_TYPES, 'list', 'supporting_media', 'button_group'];
 const RICH_CONTENT_NODE_TYPES_WITHOUT_HEADINGS = [
@@ -71,10 +72,12 @@ export const document_schema = define_document_schema({
 					'captioned_figure',
 					'gallery',
 					'feature',
+					'double_feature',
 					'titled_gallery',
 					'descriptive_gallery',
 					'listing',
 					'descriptive_listing',
+					'tabs',
 					'accordion',
 					'code_block'
 				],
@@ -191,7 +194,11 @@ export const document_schema = define_document_schema({
 	nav_button: {
 		kind: 'block',
 		properties: {
-			layout: { type: 'string', values: ['primary', 'secondary'], default: 'primary' },
+			layout: {
+				type: 'string',
+				values: ['primary', 'primary-accent', 'secondary'],
+				default: 'primary'
+			},
 			href: { type: 'string' },
 			target: { type: 'string', default: '_self' },
 			label: {
@@ -219,7 +226,16 @@ export const document_schema = define_document_schema({
 		properties: {
 			layout: {
 				type: 'string',
-				values: ['primary', 'secondary', 'link', 'primary-small', 'secondary-small', 'link-small'],
+				values: [
+					'primary',
+					'primary-accent',
+					'secondary',
+					'link',
+					'primary-small',
+					'primary-accent-small',
+					'secondary-small',
+					'link-small'
+				],
 				default: 'primary'
 			},
 			href: { type: 'string' },
@@ -231,12 +247,36 @@ export const document_schema = define_document_schema({
 			}
 		}
 	},
+	// A linked image sized like a button, such as a social media icon or an app store badge.
+	media_button: {
+		kind: 'block',
+		properties: {
+			layout: {
+				type: 'string',
+				values: ['regular', 'small', 'tiny'],
+				default: 'regular'
+			},
+			href: { type: 'string' },
+			target: { type: 'string', default: '_self' },
+			media: {
+				type: 'node',
+				node_types: ['image', 'video'],
+				default_node_type: 'image'
+			}
+		}
+	},
 	button_group: {
 		kind: 'block',
 		properties: {
+			// Spacing between buttons
+			layout: {
+				type: 'string',
+				values: ['tight', 'regular', 'loose'],
+				default: 'regular'
+			},
 			buttons: {
 				type: 'node_array',
-				node_types: ['button'],
+				node_types: ['button', 'media_button'],
 				default_node_type: 'button'
 			}
 		}
@@ -246,7 +286,16 @@ export const document_schema = define_document_schema({
 		properties: {
 			layout: {
 				type: 'string',
-				values: ['plain', 'plain-centered-text', 'boxed', 'boxed-centered-text'],
+				values: [
+					'plain',
+					'plain-centered-text',
+					'outlined',
+					'outlined-centered-text',
+					'boxed',
+					'boxed-centered-text',
+					'boxed-accent',
+					'boxed-accent-centered-text'
+				],
 				default: 'plain'
 			},
 			items: {
@@ -291,7 +340,13 @@ export const document_schema = define_document_schema({
 	code_block: {
 		kind: 'block',
 		properties: {
-			layout: { type: 'string', values: code_layouts, default: 'plain' },
+			layout: {
+				type: 'string',
+				values: ['narrow-left', 'narrow-center', 'narrow-right', 'wide'],
+				default: 'narrow-left'
+			},
+			language: { type: 'string', values: code_language_ids, default: 'plain' },
+			wrap_lines: { type: 'boolean', default: false },
 			content: {
 				type: 'text',
 				mark_types: NO_MARKS,
@@ -400,6 +455,18 @@ export const document_schema = define_document_schema({
 			}
 		}
 	},
+	// A short label above a heading. Same shape as the text family, so text can cycle into it.
+	eyebrow: {
+		kind: 'text',
+		properties: {
+			layout: { type: 'string', values: ['regular', 'muted'], default: 'regular' },
+			content: {
+				type: 'text',
+				mark_types: ALL_MARKS,
+				allow_newlines: true
+			}
+		}
+	},
 	list_item: {
 		kind: 'text',
 		properties: {
@@ -473,6 +540,11 @@ export const document_schema = define_document_schema({
 	captioned_figure: {
 		kind: 'block',
 		properties: {
+			layout: {
+				type: 'string',
+				values: ['caption-below', 'caption-right', 'caption-left'],
+				default: 'caption-below'
+			},
 			href: { type: 'string' },
 			target: { type: 'string', default: '_self' },
 			media: {
@@ -483,7 +555,7 @@ export const document_schema = define_document_schema({
 			caption: {
 				type: 'text',
 				mark_types: ALL_MARKS,
-				allow_newlines: false
+				allow_newlines: true
 			}
 		}
 	},
@@ -508,6 +580,7 @@ export const document_schema = define_document_schema({
 				type: 'string',
 				values: [
 					'mixed',
+					'alternating',
 					'portraits',
 					'squares-2-columns',
 					'squares-3-columns',
@@ -538,7 +611,20 @@ export const document_schema = define_document_schema({
 	titled_gallery: {
 		kind: 'block',
 		properties: {
-			layout: { type: 'string', values: ['cards', 'compact', 'carousel'], default: 'cards' },
+			layout: {
+				type: 'string',
+				values: [
+					'cards-3-columns',
+					'outlined-3-columns',
+					'cards-2-columns',
+					'outlined-2-columns',
+					'compact',
+					'carousel-3-columns',
+					'carousel-2-columns',
+					'carousel-compact'
+				],
+				default: 'cards-3-columns'
+			},
 			items: {
 				type: 'node_array',
 				node_types: ['titled_gallery_item']
@@ -565,7 +651,20 @@ export const document_schema = define_document_schema({
 	descriptive_gallery: {
 		kind: 'block',
 		properties: {
-			layout: { type: 'string', values: ['cards', 'compact', 'carousel'], default: 'cards' },
+			layout: {
+				type: 'string',
+				values: [
+					'cards-3-columns',
+					'outlined-3-columns',
+					'cards-2-columns',
+					'outlined-2-columns',
+					'compact',
+					'carousel-3-columns',
+					'carousel-2-columns',
+					'carousel-compact'
+				],
+				default: 'cards-3-columns'
+			},
 			items: {
 				type: 'node_array',
 				node_types: ['descriptive_gallery_item']
@@ -621,6 +720,29 @@ export const document_schema = define_document_schema({
 			meta: {
 				type: 'text',
 				mark_types: MINIMAL_MARKS,
+				allow_newlines: false
+			}
+		}
+	},
+	// Links to sibling pages, such as blog categories, with the current page's tab highlighted.
+	tabs: {
+		kind: 'block',
+		properties: {
+			items: {
+				type: 'node_array',
+				node_types: ['tab'],
+				default_node_type: 'tab'
+			}
+		}
+	},
+	tab: {
+		kind: 'block',
+		properties: {
+			href: { type: 'string' },
+			target: { type: 'string', default: '_self' },
+			label: {
+				type: 'text',
+				mark_types: [],
 				allow_newlines: false
 			}
 		}
@@ -693,7 +815,45 @@ export const document_schema = define_document_schema({
 	feature: {
 		kind: 'block',
 		properties: {
-			layout: { type: 'string', values: ['image-right', 'image-left'], default: 'image-right' },
+			layout: {
+				type: 'string',
+				values: ['image-right', 'image-left', 'outlined-image-right', 'outlined-image-left'],
+				default: 'image-right'
+			},
+			href: { type: 'string' },
+			target: { type: 'string', default: '_self' },
+			media: {
+				type: 'node',
+				node_types: ['image', 'video'],
+				default_node_type: 'image'
+			},
+			body: {
+				type: 'node_array',
+				node_types: RICH_CONTENT_NODE_TYPES,
+				default_node_type: 'paragraph'
+			}
+		}
+	},
+	// Exactly two features side by side, each with its media above its body.
+	double_feature: {
+		kind: 'block',
+		properties: {
+			layout: { type: 'string', values: ['plain', 'outlined'], default: 'plain' },
+			start: {
+				type: 'node',
+				node_types: ['double_feature_item'],
+				default_node_type: 'double_feature_item'
+			},
+			end: {
+				type: 'node',
+				node_types: ['double_feature_item'],
+				default_node_type: 'double_feature_item'
+			}
+		}
+	},
+	double_feature_item: {
+		kind: 'block',
+		properties: {
 			href: { type: 'string' },
 			target: { type: 'string', default: '_self' },
 			media: {
@@ -724,6 +884,10 @@ export const document_schema = define_document_schema({
 		kind: 'mark',
 		properties: {}
 	},
+	strikethrough: {
+		kind: 'mark',
+		properties: {}
+	},
 	code: {
 		kind: 'mark',
 		properties: {}
@@ -734,7 +898,14 @@ export const document_schema = define_document_schema({
 	},
 	section: {
 		kind: 'mark',
-		properties: {}
+		properties: {
+			// Color sets are defined in app.css; color set 1 is the page's own.
+			colorset: {
+				type: 'string',
+				values: ['colorset-1', 'colorset-2', 'colorset-3'],
+				default: 'colorset-1'
+			}
+		}
 	}
 });
 

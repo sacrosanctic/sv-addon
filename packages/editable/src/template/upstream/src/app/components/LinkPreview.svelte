@@ -1,11 +1,9 @@
 <script lang="ts">
-	import { parse_internal_page_href } from '#app/document_links.js';
+	import { get_internal_link_preview } from '#app/api.remote.js';
 	import { get_svedit_context } from '#app/svedit_context.js';
 	import { get_app_context } from '#app/app_context.js';
 	import { site } from '#app/client_site.js';
-	import { normalize_href } from '#app/document_links.js';
-	import { resolve } from '$app/paths';
-	import type { PathnameWithSearchOrHash } from '$app/types';
+	import { normalize_href, parse_internal_page_href } from '#app/document_links.js';
 	import { serialize_path } from 'svedit';
 	import { tooltip } from '#app/tooltip.js';
 	import Media from './Media.svelte';
@@ -24,11 +22,9 @@
 
 	let page_preview = $derived.by(async () => {
 		const href = internal_page_href;
-		if (!app.has_backend) return null;
 		if (!href) return null;
 
-		const api_module = await import('#app/api.remote.js');
-		return await api_module.get_internal_link_preview(href);
+		return await get_internal_link_preview(href);
 	});
 
 	function handle_edit() {
@@ -40,13 +36,6 @@
 
 	function handle_remove() {
 		svedit.session.commands?.remove_link?.execute();
-	}
-
-	function get_preview_href(href: unknown) {
-		if (typeof href !== 'string') return '';
-		if (!href.startsWith('/') || href.startsWith('//')) return href;
-		if (href === '/') return resolve('/');
-		return resolve(href.slice(1) as PathnameWithSearchOrHash);
 	}
 
 	function get_preview_label(href: unknown) {
@@ -63,11 +52,11 @@
 			{#if internal_page_href}
 				{#if resolved_page_preview}
 					<a
-						href={get_preview_href(internal_page_href)}
+						href={internal_page_href}
 						target="_blank"
 						rel="noopener noreferrer"
 						use:tooltip={{ label: 'Open link in new tab' }}
-						class="inline-flex min-h-9 max-w-70 min-w-0 flex-1 items-center gap-2 rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] text-sm leading-5 font-medium text-(--foreground) hover:bg-(--muted) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) active:bg-(--foreground)/10"
+						class="inline-flex min-h-9 max-w-70 min-w-0 flex-1 items-center gap-2 rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] text-sm leading-5 font-medium text-(--foreground) transition-colors hover:bg-(--muted) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) active:bg-(--foreground)/10"
 					>
 						{#if resolved_page_preview.preview_media_node?.src}
 							<div
@@ -87,29 +76,29 @@
 					</a>
 				{:else}
 					<a
-						href={get_preview_href(internal_page_href)}
+						href={internal_page_href}
 						target="_blank"
 						rel="noopener noreferrer"
 						use:tooltip={{ label: 'Open link in new tab' }}
-						class="inline-flex min-h-9 max-w-70 min-w-0 flex-1 items-center rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] px-3 text-sm leading-5 font-medium text-(--foreground) hover:bg-(--muted) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) active:bg-(--foreground)/10"
+						class="inline-flex min-h-9 max-w-70 min-w-0 flex-1 items-center rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] px-3 text-sm leading-5 font-medium text-(--foreground) transition-colors hover:bg-(--muted) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) active:bg-(--foreground)/10"
 					>
 						<span class="min-w-0 truncate">{error_message || internal_page_href}</span>
 					</a>
 				{/if}
 			{:else}
 				<a
-					href={get_preview_href(node.href)}
+					href={node.href}
 					target="_blank"
 					rel="noopener noreferrer"
 					use:tooltip={{ label: 'Open link in new tab' }}
-					class="inline-flex min-h-9 max-w-70 min-w-0 flex-1 items-center rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] px-3 text-sm leading-5 font-medium text-(--foreground) hover:bg-(--muted) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) active:bg-(--foreground)/10"
+					class="inline-flex min-h-9 max-w-70 min-w-0 flex-1 items-center rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] px-3 text-sm leading-5 font-medium text-(--foreground) transition-colors hover:bg-(--muted) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) active:bg-(--foreground)/10"
 				>
 					<span class="min-w-0 truncate">{get_preview_label(node.href)}</span>
 				</a>
 			{/if}
 			<button
 				type="button"
-				class="inline-flex size-9 shrink-0 items-center justify-center rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] border-0 bg-transparent p-0 text-(--foreground) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) enabled:cursor-pointer enabled:hover:bg-(--muted) enabled:active:bg-(--foreground)/10 disabled:cursor-default disabled:opacity-40"
+				class="inline-flex size-9 shrink-0 items-center justify-center rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] border-0 bg-transparent p-0 text-(--foreground) transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) enabled:cursor-pointer enabled:hover:bg-(--muted) enabled:active:bg-(--foreground)/10 disabled:cursor-default disabled:opacity-40"
 				onclick={handle_edit}
 				use:tooltip={{ label: 'Edit link', keys: ['⌘', 'K'] }}
 				aria-label="Edit link"
@@ -131,7 +120,7 @@
 			</button>
 			<button
 				type="button"
-				class="inline-flex size-9 shrink-0 items-center justify-center rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] border-0 bg-transparent p-0 text-(--foreground) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) enabled:cursor-pointer enabled:hover:bg-(--muted) enabled:active:bg-(--foreground)/10 disabled:cursor-default disabled:opacity-40"
+				class="inline-flex size-9 shrink-0 items-center justify-center rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] border-0 bg-transparent p-0 text-(--foreground) transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) enabled:cursor-pointer enabled:hover:bg-(--muted) enabled:active:bg-(--foreground)/10 disabled:cursor-default disabled:opacity-40"
 				onclick={handle_remove}
 				use:tooltip={{ label: 'Remove link', keys: ['⌘', '⌫'] }}
 				aria-label="Remove link"
@@ -182,7 +171,7 @@
 		>
 			<button
 				type="button"
-				class="inline-flex min-h-9 max-w-full min-w-0 items-center justify-center rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] border-0 bg-transparent px-8 py-2 text-sm leading-5 font-medium wrap-anywhere text-(--editing) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) enabled:cursor-pointer enabled:hover:bg-(--editing-muted) enabled:active:bg-(--editing)/15 disabled:cursor-default disabled:opacity-40"
+				class="inline-flex min-h-9 max-w-full min-w-0 items-center justify-center rounded-[max(0px,calc(var(--button-border-radius)-0.25rem-1px))] border-0 bg-transparent px-8 py-2 text-sm leading-5 font-medium wrap-anywhere text-(--editing) transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--editing) enabled:cursor-pointer enabled:hover:bg-(--editing-muted) enabled:active:bg-(--editing)/15 disabled:cursor-default disabled:opacity-40"
 				onclick={handle_edit}
 				use:tooltip={{ keys: ['⌘', 'K'] }}
 			>
