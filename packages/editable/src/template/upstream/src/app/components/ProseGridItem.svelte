@@ -35,7 +35,7 @@
 {/snippet}
 
 {#snippet card()}
-	<!-- Boxes fill with the muted color, accent boxes with the accent of their color set; app.css gives
+	<!-- Boxes fill with the muted color, accent boxes with the accent of their color set; layout.css gives
 	their children matching tokens. Outlined boxes fill with the background and draw a stroke border. -->
 	<div
 		class={[

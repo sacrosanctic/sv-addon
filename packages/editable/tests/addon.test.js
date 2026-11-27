@@ -48,6 +48,11 @@ test.concurrent.for(testCases)(
 		// the base scaffold's static robots.txt must not shadow upstream's route
 		expect(fs.existsSync(path.resolve(cwd, 'static/robots.txt'))).toBe(false)
 
+		// the stylesheet lands where the tailwindcss add-on writes its stub —
+		// the template overwrites it, and the scaffold's src/app.css does not linger
+		expect(fs.existsSync(path.resolve(cwd, 'src/routes/layout.css'))).toBe(true)
+		expect(fs.existsSync(path.resolve(cwd, 'src/app.css'))).toBe(false)
+
 		// the data scripts arrive executable (the exec bit is not reported on Windows)
 		if (process.platform !== 'win32') {
 			expect(fs.statSync(path.resolve(cwd, 'scripts/data.sh')).mode & 0o111).not.toBe(0)

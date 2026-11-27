@@ -3,7 +3,7 @@
 	import { site } from '#app/client_site.js';
 	import { resolve_href } from '#app/document_links.js';
 
-	import '../app.css';
+	import './layout.css';
 
 	let { data, children } = $props();
 

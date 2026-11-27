@@ -4,8 +4,46 @@
 	"dir": "",
 	"defaultRef": "stable",
 	"exclude": [".gitignore", ".npmrc", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"],
-	"moves": {},
-	"replaces": [],
+	"moves": {
+		"src/app.css": "src/routes/layout.css"
+	},
+	"replaces": [
+		{
+			"files": "src/routes/+layout.svelte",
+			"pattern": "import '\\.\\./app\\.css';",
+			"replacement": "import './layout.css';"
+		},
+		{
+			"files": ".prettierrc",
+			"pattern": "src/app\\.css",
+			"replacement": "src/routes/layout.css"
+		},
+		{
+			"files": "src/app.css",
+			"pattern": "url\\('\\./fonts/",
+			"replacement": "url('../fonts/"
+		},
+		{
+			"files": [
+				"README.md",
+				"AGENTS.md",
+				"src/routes/design-system/+page.svelte",
+				"src/app/document_schema.ts",
+				"src/app/components/ProseGridItem.svelte"
+			],
+			"pattern": "src/app\\.css",
+			"replacement": "src/routes/layout.css"
+		},
+		{
+			"files": [
+				"src/routes/design-system/+page.svelte",
+				"src/app/document_schema.ts",
+				"src/app/components/ProseGridItem.svelte"
+			],
+			"pattern": "app\\.css",
+			"replacement": "layout.css"
+		}
+	],
 	"lastSync": {
 		"ref": "stable",
 		"commit": "5431bc3f6939355890b2cb43812221e8caafaa37",

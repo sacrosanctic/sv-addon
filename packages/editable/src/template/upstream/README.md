@@ -80,10 +80,10 @@ With the development server running, open the [design system](http://localhost:5
 
 When customizing your Editable site, ideally update the design system first, then apply those changes to the actual site components. This gives you a concrete visual reference to work from and helps keep the site consistent, whether you build it with an agent or edit the code manually.
 
-Adjust the colors and fonts directly in `src/app.css`. Colors come in color sets: set 1 is the page, and the color button in the editor toolbar switches a section, or a single block, to set 2 or 3. Each set assigns every color token, so everything inside it stays readable:
+Adjust the colors and fonts directly in `src/routes/layout.css`. Colors come in color sets: set 1 is the page, and the color button in the editor toolbar switches a section, or a single block, to set 2 or 3. Each set assigns every color token, so everything inside it stays readable:
 
 ```css
-/* src/app.css */
+/* src/routes/layout.css */
 
 :root,
 .ew-colorset-1 {
@@ -130,7 +130,7 @@ Adjust the colors and fonts directly in `src/app.css`. Colors come in color sets
 }
 ```
 
-You will likely want to customize more than that. For example, edit `src/app/components/Button.svelte` to create your own distinct button style. The files in `src/app` and `src/routes` are meant to be customized for your project. Changes to `src/app.css` may need a manual merge when you pull upstream updates, just like changes to those files.
+You will likely want to customize more than that. For example, edit `src/app/components/Button.svelte` to create your own distinct button style. The files in `src/app` and `src/routes` are meant to be customized for your project. Changes to `src/routes/layout.css` may need a manual merge when you pull upstream updates, just like changes to those files.
 
 ### Demo content
 
@@ -1106,7 +1106,7 @@ The order is the safety net: back up before touching anything, and test the new 
 
 If Git reports conflicts, run `git status`, resolve the marked files, then finish with `git add <resolved-files>` and `git commit`. If you want to abandon the upgrade before committing, run `git merge --abort`. Releases are also tagged: to upgrade to a specific version instead of the latest, use `git fetch upstream` followed by `git merge v2.1.0`.
 
-Merge conflicts can only occur in files you changed. If your customizations are limited to `src/app.css`, the `app` line in `fly.toml`, and your own code in `src/app` and `src/routes`, pulls are usually straightforward. If a conflict occurs, review the upstream changes and keep the parts that apply to your site.
+Merge conflicts can only occur in files you changed. If your customizations are limited to `src/routes/layout.css`, the `app` line in `fly.toml`, and your own code in `src/app` and `src/routes`, pulls are usually straightforward. If a conflict occurs, review the upstream changes and keep the parts that apply to your site.
 
 The app-specific Editable surface lives in `src/app`, while `src/routes` contains the SvelteKit route files. Customize the modules and components in `src/app` rather than the implementation modules in `src/lib` whenever possible. Keeping your schema, default site content, config, session setup, and components in `src/app` makes the intended extension points clear and reduces upgrade conflicts.
 

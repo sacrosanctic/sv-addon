@@ -1,16 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { pnpm, transforms } from './sv-utils.js'
+import { color, pnpm, transforms } from './sv-utils.js'
 
 import { getType, TEMPLATE_SOURCE, templatePaths, writeTemplate } from '@sv-addon/utils'
 import { defineAddon, defineAddonOptions } from 'sv'
 
 const AGENTS_SOURCE = 'AGENTS.md'
 
-// dependencies of https://github.com/michael/editable, minus what the `sv`
-// scaffold or the tailwindcss add-on already provide — refreshed at each
-// template sync
 const dependencies = {
 	'@jsquash/webp': '^1.5.0',
 	'@mediabunny/aac-encoder': '^1.66.0',
@@ -72,9 +69,6 @@ const devDependencies = {
 	vitest: '^5.1.0',
 }
 
-// upstream scripts, minus the ones identical to the `sv create` scaffold
-// (dev/build/preview/prepare/check) and the excluded deploy tooling (vps:*,
-// litestream:install)
 const scripts = {
 	test: 'vitest run',
 	'test:unit': 'vitest',
@@ -106,8 +100,6 @@ const deploy_scripts = {
 }
 
 const engines = { node: '>=24' }
-// pnpm downloads this node version when running the project,
-// so the workspace's own node pin doesn't get in the way
 const dev_engines = {
 	runtime: { name: 'node', version: '^26.13.1', onFail: 'download' },
 }
@@ -116,8 +108,7 @@ const dev_engines = {
 const BINARY_PATTERN =
 	/\.(woff2?|ttf|otf|eot|png|jpe?g|gif|webp|avif|ico|mp4|webm|mp3|wav|ogg|pdf|zip|wasm)$/i
 
-// upstream deploy files, written only for the matching deploy option;
-// files several options share (Dockerfile) are gated by membership
+// upstream deploy files
 const deploy_files = {
 	fly: ['Dockerfile', '.dockerignore', 'fly.toml'],
 	vps: [
@@ -140,7 +131,7 @@ const options = defineAddonOptions()
 			{ value: 'vps', label: 'Docker VPS', hint: 'any amd64 host, deployed with pnpm vps:deploy' },
 			{ value: 'vercel', label: 'Vercel', hint: 'deploys from the repo with vercel.json' },
 			{ value: 'docker', label: 'docker-compose', hint: 'run by hand behind your own TLS proxy' },
-			{ value: 'none', label: 'Nowhere yet', hint: 'run locally for now, decide later' },
+			{ value: 'none', label: 'None', hint: 'run locally for now, decide later' },
 		],
 	})
 	.build()
@@ -154,7 +145,6 @@ export default defineAddon({
 	setup: ({ dependsOn, isKit, runsAfter, unsupported }) => {
 		if (!isKit) unsupported('Requires SvelteKit')
 
-		// implies runsAfter: the add-on writes src/app.css and the vite
 		dependsOn('tailwindcss', { plugins: ['forms'] })
 		runsAfter('ai-tools')
 	},
@@ -170,9 +160,7 @@ export default defineAddon({
 			sv.file(
 				pnpmWorkspace,
 				transforms.yaml(({ data }) => {
-					// Tailwind pins a lightningcss that warns about the standard ::highlight()
-					// selector — pin the version that doesn't
-					const overrides = data.get('overrides') ?? {}
+					const overrides = /** @type {Record<string,string>} */ (data.get('overrides') ?? {})
 					overrides['@tailwindcss/node>lightningcss'] = '1.33.0'
 					data.set('overrides', overrides)
 				}),
@@ -180,20 +168,22 @@ export default defineAddon({
 		}
 
 		const type = getType(file.typeConfig)
-		// editable's TypeScript is too dense for checkjs stripping — checkjs
-		// projects get the plain JS variant
 		const variant = type === 'typescript' ? 'typescript' : 'none'
 		const { generated } = templatePaths(path.join(import.meta.dirname, TEMPLATE_SOURCE))
 
 		// Most files are written as-is (overwrite — the site IS the template).
 		// AGENTS.md is the one exception: it is appended, since ai-tools may
 		// have written it already.
+
+		/** @type string | undefined */
 		let agents = undefined
+
+		/** @type string[] */
 		const names = []
+
 		writeTemplate(variant, generated, (name, contents) => {
 			names.push(name)
-			// deploy files are synced but only written for the matching option;
-			// files several options share (Dockerfile) are gated by membership
+			// deploy files are synced but only written for the matching option
 			if (
 				Object.values(deploy_files).some((files) => files.includes(name)) &&
 				!deploy_files[options.deploy]?.includes(name)
@@ -247,9 +237,13 @@ export default defineAddon({
 
 		sv.file(
 			file.gitignore,
-			transforms.text(({ content, text }) =>
-				text.add(text.add(text.add(content, 'data/*'), 'data-backups/'), '.pnpm-store/'),
-			),
+			transforms.text(({ content, text }) => {
+				const entries = ['data/*', 'data-backups/', '.pnpm-store/']
+				for (const entry of entries) {
+					content = text.add(content, entry)
+				}
+				return content
+			}),
 		)
 
 		if (agents) {
@@ -260,31 +254,31 @@ export default defineAddon({
 
 	nextSteps: ({ options }) => {
 		const steps = [
-			'Run cp .env.example .env, then set ADMIN_PASSWORD',
-			'Run pnpm dev, open http://localhost:5173, and press ⌘/Ctrl + E to edit the site',
+			`Run ${color.command('cp .env.example .env')}, then set ${color.env('ADMIN_PASSWORD')}`,
+			`Run ${color.command('pnpm dev')}, open ${color.website('http://localhost:5173')}, and press ⌘/Ctrl + e to edit the site`,
 		]
 
 		if (options.deploy === 'fly') {
 			steps.push(
-				'Run fly auth login, then fly apps create <name> and set app = "<name>" in fly.toml',
-				'Run fly secrets set ORIGIN=<your-url> BODY_SIZE_LIMIT=100M ADMIN_PASSWORD=<strong-password>',
-				'Run fly deploy',
+				`Run ${color.command('fly auth login')}, then ${color.command('fly apps create <name>')} and set app = "<name>" in ${color.path('fly.toml')}`,
+				`Run ${color.command('fly secrets set ORIGIN=<your-url> BODY_SIZE_LIMIT=100M ADMIN_PASSWORD=<strong-password>')}`,
+				`Run ${color.command('fly deploy')}`,
 			)
 		} else if (options.deploy === 'vps') {
 			steps.push(
-				'Check docker info — deploys build the image locally and stream it over ssh',
-				'Run pnpm vps:deploy root@<server-ip> <your-domain>',
-				'Add DEPLOY_HOST="root@<server-ip>" to .env so later commands need no address',
+				`Check ${color.command('docker info')} — deploys build the image locally and stream it over ssh`,
+				`Run ${color.command('pnpm vps:deploy root@<server-ip> <your-domain>')}`,
+				`Add ${color.env('DEPLOY_HOST')}="root@<server-ip>" to ${color.path('.env')} so later commands need no address`,
 			)
 		} else if (options.deploy === 'vercel') {
 			steps.push(
-				'Push the repo to Vercel and import the project — vercel.json sets the output directory',
-				"Set ORIGIN to the site's public URL in .env",
+				`Push the repo to Vercel and import the project — ${color.path('vercel.json')} sets the output directory`,
+				`Set ${color.env('ORIGIN')} to the site's public URL in ${color.path('.env')}`,
 			)
 		} else if (options.deploy === 'docker') {
 			steps.push(
-				"Set ORIGIN to the site's public URL in .env",
-				'Run docker compose up -d --build and put a TLS reverse proxy in front of 127.0.0.1:3000',
+				`Set ${color.env('ORIGIN')} to the site's public URL in ${color.path('.env')}`,
+				`Run ${color.command('docker compose up -d --build')} and put a TLS reverse proxy in front of 127.0.0.1:3000`,
 			)
 		}
 

@@ -5,7 +5,7 @@
 <!--
 	Canonical visual recipes. Copy the classes into the element that fits the interaction.
 	Keep examples explicit; adapt semantics and behavior in the consuming code.
-	Colors, fonts, and corner radius come from app.css.
+	Colors, fonts, and corner radius come from layout.css.
 -->
 <PageShell
 	title="The Editable Design System"
@@ -31,7 +31,7 @@
 						Colors, fonts, and corner radii come from the shared tokens in
 						<code
 							class="rounded border border-(--stroke) bg-(--muted) box-decoration-clone px-1 font-mono text-[0.9em] leading-4 font-normal wrap-anywhere subpixel-antialiased"
-							>src/app.css</code
+							>src/routes/layout.css</code
 						>. These specimens follow the current token values.
 					</p>
 				</div>
@@ -728,7 +728,7 @@
 					<p class="max-w-prose body-sm text-(--muted-foreground)">
 						The app uses shared utilities in <code
 							class="rounded border border-(--stroke) bg-(--muted) box-decoration-clone px-1 font-mono text-[0.9em] leading-4 font-normal wrap-anywhere subpixel-antialiased"
-							>src/app.css</code
+							>src/routes/layout.css</code
 						>
 						for the default rhythm:
 						<code
@@ -764,7 +764,7 @@
 				</div>
 
 				<!--
-				Use the typography utilities directly; their Tailwind definitions live in app.css.
+				Use the typography utilities directly; their Tailwind definitions live in layout.css.
 				Display sizes are one step smaller on phones and reach full size at sm. Headings are semibold,
 				so they stand apart from body text; leading tightens as they grow. Weight, line height, and
 				tracking belong to the utility.
