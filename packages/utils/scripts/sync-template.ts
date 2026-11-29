@@ -74,7 +74,7 @@ const main = async (): Promise<void> => {
 	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sv-addon-sync-'))
 	// degit resolves the ref itself; FOUND_MATCH/USING_CACHE info events report the commit hash
 	let commit = ''
-	let results: { target: string; contents: string }[]
+	let results: { target: string; contents: Buffer }[]
 	try {
 		const emitter = degit(undefined, { verbose: true })
 		// degit reports the resolved commit hash in these events: by name in FOUND_MATCH/
